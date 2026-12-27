@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Grafikprüfung</title>
+<style>body{margin:0;padding:12px;background:#7fb662;font:13px system-ui;display:grid;grid-template-columns:repeat(8,1fr);gap:8px}div{text-align:center}canvas{image-rendering:pixelated}</style><body>
+<script src="../src/rules.js"></script><script src="../src/art.js"></script>
+<script>for(const t in Rules.UNITS){const d=document.createElement('div');if(Rules.UNITS[t].cls==='sea')d.style.background='#3f86c4';const row=document.createElement('p');row.style.margin=0;row.append(Art.unit(t,0),Art.unit(t,1,1));const b=Art.unit(t,0,0,3);d.append(row,b,document.createElement('br'),Rules.UNITS[t].name);document.body.append(d)}</script>

@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Welt</title><style>body{margin:0;background:#222;color:#fff}canvas{image-rendering:auto;margin:4px;vertical-align:top}</style><body>
+<script src="../src/rules.js"></script><script src="../src/art.js"></script><script src="../src/world.js"></script><script src="../src/battle.js"></script>
+<script>
+const q=new URLSearchParams(location.search),s=Rules.newGame(q.get('m')||'bucht'),m=Rules.getMap(s.map),K=2,T=48*K,c=document.createElement('canvas');c.width=m.w*T;c.height=m.h*T;c.style.width=m.w*42+'px';const g=c.getContext('2d');const t0=performance.now();
+for(let i=0;i<m.n;i++)g.drawImage(World.ground(m,i,K).canvas(),i%m.w*T,(i/m.w|0)*T);
+for(let i=0;i<m.n;i++){const o=World.object(m.t[i],s.owner[i],i,K);if(o)g.drawImage(o,i%m.w*T,(i/m.w|0)*T-World.OY*K)}
+for(const u of s.units)g.drawImage(Art.unit(u.type,u.owner,0,K),u.i%m.w*T,(u.i/m.w|0)*T);
+window.ms=performance.now()-t0;document.body.append(c);
+for(const id in Rules.COS){const p=World.portrait(id,2);p.style.width='96px';document.body.append(p)}
+window.fight=(o)=>{const b=document.createElement('canvas');b.style.cssText='position:fixed;left:0;top:0;width:960px';document.body.append(b);return Battle.play(b,{sfx(){},...o},o.speed||1)};
+</script>
