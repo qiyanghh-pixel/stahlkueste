@@ -6,7 +6,8 @@
   const pic = (type, team = 0, k = 2) => { const c = document.createElement('canvas'), a = Art.unit(type, team, 0, k); c.width = a.width; c.height = a.height; c.getContext('2d').drawImage(a, 0, 0); return c; };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem('stahlkueste-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('stahlkueste-' + k, JSON.stringify(v)); } catch (e) { /* ohne Speicher weiterspielen */ } } };
 
-  const opt = { map: 'bucht', level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, ...(store.get('opt') || {}) };
+  const opt = { map: R.MAPS[0].id, level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, ...(store.get('opt') || {}) };
+  if (!R.MAPS.some(d => d.id === opt.map)) opt.map = R.MAPS[0].id; // gemerkte Karte gibt es nicht mehr
   let s = R.newGame(opt.map, opt.cos), m = R.getMap(s.map), level = opt.level, game = 0, busy = false, thinking = false;
   let sel = null, area = null, dest = null, drop = null, shop = -1, deck = null, foeView = null, cur = 0, hot = null, aim = null, armed = null, fx = [], moving = null;
 

@@ -4,7 +4,7 @@ const blank = (map = 'tal', cos = ['falk', 'falk']) => { const s = R.newGame(map
 const at = (s, x, y) => y * R.getMap(s.map).w + x;
 
 test('Karten: rechteckig, symmetrisch, Startfelder gültig, Häfen am Wasser', () => {
-  for (const d of R.MAPS) {
+  for (const d of [...R.MAPS, ...R.OLD]) {
     const m = R.getMap(d.id);
     assert.ok(m.rows.every(r => r.length === m.w), d.id + ' ' + m.rows.map(r => r.length));
     for (const [x, y] of d.own) assert.ok(R.TILES[m.t[y * m.w + x]].building, `${d.id} ${x},${y}`);
@@ -84,9 +84,9 @@ test('Artillerie: schießt aus dem Stand auf 2–3 Felder, nicht nach dem Fahren
   const at = [...Array(m.n).keys()].filter(i => m.t[i] === '#')[0]; a.i = at; s.occ[at] = a;
   for (let i = 0; i < m.n; i++) { const d = R.dist(m, at, i); if (d < 1 || d > 5) continue; e.i = i; s.occ[i] = e; assert.equal(R.targets(s, a, at).length, d >= 2 && d <= 3 ? 1 : 0, 'Abstand ' + d); for (const j of R.reach(s, a).list) if (j !== at) assert.equal(R.targets(s, a, j).length, 0); s.occ[i] = null; }
 });
-test('Neue Karten: gleicher Zugang, Panzer erreicht das gegnerische HQ, alle Gebäude erreichbar', () => {
+test('Frühere Karten: gleicher Zugang, Panzer erreicht das gegnerische HQ, alle Gebäude erreichbar', () => {
   for (const id of ['pass', 'stadt', 'delta', 'atoll', 'festung']) {
-    const m = R.getMap(id), d = R.MAPS.find(x => x.id === id), hq = m.t.indexOf('Q');
+    const m = R.getMap(id), d = R.OLD.find(x => x.id === id), hq = m.t.indexOf('Q');
     const flood = (from, k) => { const seen = new Set([from]), q = [from]; for (const i of q) for (const n of m.nb[i]) if (m.cost[k][n] && !seen.has(n)) { seen.add(n); q.push(n); } return seen; };
     assert.equal(d.top.length, 8); assert.ok(flood(hq, 'tread').has(m.n - 1 - hq), id + ' HQ');
     const foot = flood(hq, 'foot'); if (id !== 'atoll') for (const b of m.buildings) assert.ok(foot.has(b), `${id} Gebäude ${b % m.w},${b / m.w | 0}`);
@@ -156,13 +156,28 @@ test('Vorsprung: nur Seite 1, nur mit Schalter, bleibt beim Speichern erhalten',
   const old = JSON.parse(R.save(a)); delete old.edge; assert.equal(R.income(R.load(JSON.stringify(old)), 1), R.income(a, 1));
 });
 test('Große Karten: jedes Gebäude ist für beide Seiten zu Fuß, per Schiff oder per Hubschrauber nehmbar', () => {
-  for (const id of ['steppe', 'archipel', 'fjord', 'metropole']) {
+  assert.equal(R.MAPS.length, 10); assert.ok(!R.MAPS.some(d => R.OLD.some(o => o.id === d.id)));
+  for (const { id } of R.MAPS) {
     const m = R.getMap(id), v = new Set([m.t.indexOf('Q')]); for (const i of v) for (const n of m.nb[i]) if (m.cost.foot[n]) v.add(n);
-    const s = R.newGame(id), lift = s.units.some(u => u.type === 'thel' || u.type === 'boat');
+    const s = R.newGame(id), lift = s.units.some(u => u.type === 'thel' || u.type === 'boat') || m.buildings.some(i => s.owner[i] === 0 && 'HA'.includes(m.t[i])); // Start- oder baubarer Transporter
     for (const b of m.buildings) assert.ok(v.has(b) || lift, `${id}: ${b} unerreichbar`);
     assert.ok(m.n > 26 * 16, id + ' ist größer als die bisherigen Karten');
-    assert.equal(v.has(m.n - 1 - m.t.indexOf('Q')), id !== 'archipel');
+    assert.equal(v.has(m.n - 1 - m.t.indexOf('Q')), !['archipel', 'ozean'].includes(id));
+    const H = m.buildings.filter(i => m.t[i] === 'H'), sea = new Set(H.slice(0, 1)); for (const i of sea) for (const n of m.nb[i]) if (m.cost.ship[n]) sea.add(n);
+    assert.ok(H.every(i => sea.has(i)), id + ': alle Häfen am selben Meer');
+    for (const b of m.buildings) if (!v.has(b)) { const w = new Set([b]); for (const i of w) for (const n of m.nb[i]) if (m.cost.foot[n]) w.add(n); assert.ok(id === 'archipel' || [...w].some(i => m.t[i] === 'b' && m.nb[i].some(n => sea.has(n))), `${id}: kein Landestrand für ${b}`); }
   }
+});
+test('Neue große Karten: KI besetzt die freien Gebäude zügig', () => {
+  const AI = require('../src/ai.js');
+  for (const id of ['kanal', 'sicheln', 'krater', 'ozean', 'canyon', 'dschungel']) {
+    const s = R.newGame(id), m = R.getMap(id);
+    while (s.winner < 0 && s.round <= 15) { AI.run(s, 'schwer'); R.endTurn(s); }
+    const left = m.buildings.filter(i => s.owner[i] < 0).length; assert.ok(left <= m.buildings.length / 4, `${id}: noch ${left} frei`);
+  }
+});
+test('Alte Partie auf einer früheren Karte lässt sich laden und weiterspielen', () => {
+  const s = R.load(R.save(R.newGame('bucht', ['voss', 'kade'], { seed: 3 }))); R.endTurn(s); assert.equal(s.turn, 1); assert.throws(() => R.getMap('gibtsnicht'));
 });
 
 // Freies Szenario auf Nordmeer: nur die angegebenen Einheiten, kein Geld

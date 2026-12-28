@@ -69,7 +69,8 @@
     'Q': { name: 'Hauptquartier', cover: 40, cost: [1, 1, 1, 1, 0, 0], building: true, serves: 'land' },
   };
   // Karten: obere Hälfte, die untere ist um 180° gedreht. own: Startbesitz von Seite 0.
-  const MAPS = [
+  // Frühere kleine Karten: stehen nicht mehr im Menü. Sie bleiben nur für angefangene Partien und die Regeltests.
+  const OLD = [
     { id: 'tal', name: 'Flusstal', note: 'Land und Luft, schnelle Partie', sea: 0, bonus: 0, own: [[1, 1], [3, 1], [3, 3], [4, 0], [1, 3]],
       units: [['inf', 2, 2], ['inf', 4, 2], ['tank', 5, 3]], top: [
       'mtt.C..tm..t.C..tm',
@@ -176,6 +177,86 @@
       't.#F.b~~~bCb~~mCCm~~~#.m..',
       '.C#..b~~~~b~~~tCAm~~b#.C.t',
       '..###.b~~~~~~mCtm~~~b#..t.'] },
+  ];
+  const MAPS = [
+    { id: 'kanal', name: 'Kanalzone', note: 'Schiffskanal teilt das Land, zwei Brücken weit außen', sea: 0.5, bonus: 0, own: [[2, 6], [4, 5], [6, 8], [4, 8], [11, 7], [3, 7], [4, 3], [7, 5]],
+      units: [['inf', 5, 7], ['inf', 6, 6], ['tank', 7, 6], ['spz', 5, 4], ['boat', 12, 8]], top: [
+      'mm.....t..mmtb~~~~..............',
+      'm.......C...Cb~~~~....t..tt.t...',
+      '...###########====###########C..',
+      '.t..C#....#..b~~~~b.#.C..t#.....',
+      '.t.tm#..mm#.tC~~~~b.#...t.#..tmm',
+      '..t.F#.Ctm#tt.~~~~..#...Cm#....m',
+      '..Q########...~~~~H########..Ct.',
+      '...C.#.t...H~~~~~~~bb.mm.t#....t',
+      't..tA#F..tb~~~~~~~~~~b.m..#..t..',
+      '.....#.tt.C~~~~Cb~~~~b..mt#...C.'] },
+    { id: 'sicheln', name: 'Zwillingssicheln', note: 'Zwei Halbinseln umschließen eine Binnensee', sea: 0.7, bonus: 0, own: [[2, 9], [4, 7], [6, 5], [2, 11], [5, 9], [4, 5], [4, 12]],
+      units: [['inf', 3, 9], ['inf', 5, 6], ['tank', 5, 5], ['cru', 6, 9]], top: [
+      '~~~~~~~~~~~~~~~~~~~~~~~o~~~~~~~~',
+      '~~~~~~~bbbbbbbbbb~~~~~~~~~~~~~~~',
+      '~~~~~mb....C.tt.C#b~~~~~~~~~o~~~',
+      '~~~b...tC...tC.C.#b~~~~~~~~~o~o~',
+      '~~~b.#############=====###b~~~~~',
+      '~~..C#F.bH.b..bbbb~~~~~~b#b~~~~~',
+      '~b.mt#.b~~~~~~~~~~~~~o~~t#Cbb~~~',
+      '~bm.F#.b~~~~~~~~~~~~~~~~C#t.b~~~',
+      '~b.###b~~~~~~~~~~~~~~~~~b####b~~',
+      '~bQ#.H~~~~~~~~~bb~~~~~~~~~~C#.b~',
+      '~b.#b~~~~~~~~~ACCb~~~o~~~~~b#Ab~'] },
+    { id: 'krater', name: 'Kraterkessel', note: 'Vier Tore führen in den Krater mit neutralen Fabriken', sea: 0, bonus: 0, own: [[2, 2], [5, 2], [2, 6], [6, 5], [4, 5], [2, 4], [8, 2]],
+      units: [['inf', 3, 4], ['inf', 6, 3], ['tank', 4, 3], ['spz', 3, 6]], top: [
+      't..m.........t......m......mm.',
+      't.........t.t..t.m....C.......',
+      '..Q..F..C.m..C....C.....t...m.',
+      't..####################C##...m',
+      '..C#......#mmmmmmmmmt..t.##tt.',
+      '.t.#C.A.tm#mt.....mmmt..t.#.t.',
+      '..F#m.t.mm#..C.C..m.mm..Ct#C.t',
+      'm..#.t.tm.##########.mmtt.#...',
+      'm..#..ttmt#C......t#.mmt..#.t.',
+      '.C.#..mm.t#.F.rr.A.#C.mm.C#..t',
+      '...########..rrrr..#mtmmt.#...'] },
+    { id: 'ozean', name: 'Weites Blau', note: 'Trägerschlacht auf hoher See, Inseln als Trittsteine', sea: 1, bonus: 0, own: [[1, 9], [2, 7], [4, 13], [4, 10], [6, 9], [2, 11], [4, 7], [6, 12]],
+      units: [['inf', 3, 8], ['inf', 3, 11], ['thel', 5, 10], ['boat', 7, 9], ['cru', 8, 11]], top: [
+      '..b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~tt',
+      '..mbbb~~~~~~~~~~~~~~~~~~~~~~~~~.t.',
+      '...#.t~o~~~~~~~~~o~~~bbm~~~~b.#...',
+      '...#.b~~~~bbCbm~~~~~b.C.b~~~b.#...',
+      'm.C#.b~~o~bCttH~~~~~..m..~~~b.#C..',
+      '.t.#t.~~~~bbb.b~~~~~H.tCb~~~bC#..m',
+      'm.t#..b~~~~~~~~~~~~~b.Cbt~~~b.#...',
+      '..F#Cb~~~~~~~~~~~~~~~~~~~~~~b.#mt.',
+      '.t.#.b~~~~~~~~~~~~~~~~o~~~~btF#..m',
+      '.Q####H~~~~~~~~tbCb~~~~~~~~H###...',
+      't..#A~~~~~~o~~bAt.Cb~~~~~~~~b.#C..'] },
+    { id: 'canyon', name: 'Canyonlabyrinth', note: 'Enge Schluchten, über die Berge nur zu Fuß oder per Luft', sea: 0, bonus: 350, own: [[2, 2], [5, 2], [3, 5], [6, 5], [2, 4], [5, 4], [7, 2]],
+      units: [['inf', 4, 5], ['inf', 6, 3], ['tank', 5, 3], ['spz', 4, 4]], top: [
+      'mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm',
+      'mt......mmmmmmmmmm.....t.trr.m',
+      'm.Q..F.Ct.....tmmm.########..m',
+      'm...##########.mmm.#mmm.C#.C.m',
+      'm.C.#C..mmmm.#.mmm.#.....#C.tm',
+      'm..F#.A.mmmmC#....C#t....#.t.m',
+      'mt..#..tmmmm.#.....#.mmmm#.mmm',
+      'mmm.#mmmmmmm.###C###Cmmmm#.mmm',
+      'mmm.#mmmmmmmmm#mmmm#.mmmm#Cmmm',
+      'mmm.#....C.mmt#.Cmm#.mmmm#.mmm',
+      'mmm.##C####mmA##.mm#.mmmm#.mmm'] },
+    { id: 'dschungel', name: 'Dschungelfluss', note: 'Dichter Wald, gewundener Strom, spannend mit Nebel', sea: 0, bonus: -350, own: [[13, 1], [11, 4], [16, 4], [14, 5], [10, 2], [17, 2], [12, 6]],
+      units: [['inf', 12, 3], ['inf', 15, 3], ['spz', 14, 3], ['tank', 13, 4]], top: [
+      'mmttttt.tmtt.t.ttt...t.tttmm',
+      'tttttt.ttttttQ..ttt.tttt.t.t',
+      'tt.tC.t..mCttttt.C.t.t.Ctmtt',
+      '.t.t####################.ttt',
+      'tC.mtt#ttt.F.#.tF..t.#...t..',
+      '..t.tt#Ctt...#A....mt#t..C..',
+      '......#t.Cm.C#t.t.tmt#Cttt..',
+      't.At..####t..######tt#t.C..t',
+      'tmtt..#rrrrr.#.m..C.m#tt..mr',
+      'mttCtr=rrrrrr#.......#tt.rrr',
+      '.tt.rr=ttt.rr=tttt.Ct#ttrrrt',
+      '.t.rrr#tttC.r==ttt...#trrrtt'] },
     { id: 'steppe', name: 'Weite Steppe', note: 'Offenes Land, drei Achsen, schnelle Panzerschlacht', sea: 0, bonus: 0, own: [[1, 5], [4, 4], [4, 7], [2, 7], [2, 3], [2, 5], [1, 8]],
       units: [['inf', 5, 5], ['inf', 5, 8], ['inf', 5, 2], ['spz', 6, 5]], top: [
       't....t....t......t......m...t.',
@@ -245,7 +326,7 @@
   const cache = {};
   function getMap(id) {
     if (cache[id]) return cache[id];
-    const d = MAPS.find(m => m.id === id), rev = r => [...r].reverse().join('');
+    const d = [...MAPS, ...OLD].find(m => m.id === id), rev = r => [...r].reverse().join('');
     const rows = [...d.top, ...d.top.slice().reverse().map(rev)], w = rows[0].length, h = rows.length, n = w * h;
     const t = rows.join('').split(''), cost = {}, nb = [];
     KINDS.forEach((k, j) => { cost[k] = Uint8Array.from(t, c => TILES[c].cost[j]); });
@@ -320,7 +401,7 @@
     s.units.push(u); s.occ[i] = u;
     return u;
   }
-  function newGame(map = 'tal', cos = ['brandt', 'falk'], o = {}) { // o: {fog, weather, seed, edge, wing}
+  function newGame(map = MAPS[0].id, cos = ['brandt', 'falk'], o = {}) { // o: {fog, weather, seed, edge, wing}
     const m = getMap(map), s = { map, cos, owner: Array(m.n).fill(-1), units: [], money: [900, 900 + m.bonus], meter: [0, 0], uses: [0, 0],
       active: [false, false], turn: 0, round: 1, winner: -1, nextId: 1, fog: !!o.fog, wx: o.weather ? 1 + (o.seed || 1) % 99991 : 0, sky: 'sun', edge: !!o.edge, wing: !!o.wing };
     rebuild(s);
@@ -552,7 +633,7 @@
     return lost;
   }
 
-  const Rules = { canLaunch, launch, UNITS, MAIN, GUN, TILES, MAPS, COS, capNeed, MAX_UNITS, CITY_INCOME, getMap, dist, newGame, addUnit, clone, save, load, rebuild, co, moveOf, cargoOf, onDeck, SKIES, skyAt, vision, spots, sees, known, trap,
+  const Rules = { canLaunch, launch, UNITS, MAIN, GUN, TILES, MAPS, OLD, COS, capNeed, MAX_UNITS, CITY_INCOME, getMap, dist, newGame, addUnit, clone, save, load, rebuild, co, moveOf, cargoOf, onDeck, SKIES, skyAt, vision, spots, sees, known, trap,
     reach, pathTo, weapon, damage, forecast, targets, canStop, canCapture, canLoad, canMerge, supplyList, drops, perform, canBuild, build, powerNeed, canPower, usePower, rent, income, endTurn };
   if (typeof module !== 'undefined') module.exports = Rules; else root.Rules = Rules;
 })(this);
