@@ -5,9 +5,25 @@
   const R = typeof module !== 'undefined' ? require('./rules.js') : root.Rules;
   const { UNITS, TILES } = R, FAR = 999;
   const LEVELS = {
-    normal: { name: 'Normal', W: { atk: 1, care: 0.4, fear: 0.12, ferry: 0.5, push: 45, expand: 1, prog: 1, flak: 0, brave: 0, noise: 30, save: false, repair: 0 } },
-    schwer: { name: 'Schwer', W: { atk: 1.4, care: 0.8, fear: 0.5, ferry: 0.5, push: 45, expand: 1, prog: 0.6, flak: 0.3, brave: 0.15, noise: 0, save: true, repair: 55 }, search: 40, depth: 1 },
-    brutal: { name: 'Brutal', W: { atk: 1.4, care: 0.8, fear: 0.5, ferry: 0.5, push: 45, expand: 1, prog: 0.6, flak: 0.3, brave: 0.15, noise: 0, save: true, repair: 55 }, search: 700, depth: 2 },
+    normal: { name: 'Normal', W: { atk: 1, care: 0.4, fear: 0.12, ferry: 0.5, push: 45, expand: 1, prog: 1, flak: 0, brave: 0, noise: 30, save: false, repair: 0, block: 1, hold: 0.6, early: 3, deny: 0, style: 1, flair: 1, lift: 0, jam: 220, retreat: 0.7 } },
+    schwer: { name: 'Schwer', W: { atk: 1.4, care: 0.8, fear: 0.5, ferry: 0.5, push: 45, expand: 1, prog: 0.6, flak: 0.3, brave: 0.15, noise: 0, save: true, repair: 55, block: 1, hold: 1, early: 1.5, deny: 0, style: 1, flair: 0.5, lift: 0, jam: 220, retreat: 0.7 }, search: 40, depth: 1 },
+    brutal: { name: 'Brutal', W: { atk: 1.4, care: 0.8, fear: 0.5, ferry: 0.5, push: 45, expand: 1, prog: 0.6, flak: 0.3, brave: 0.15, noise: 0, save: true, repair: 55, block: 1, hold: 1, early: 1.5, deny: 0, style: 1, flair: 0.5, lift: 0, jam: 220, retreat: 0.7 }, search: 700, depth: 2 },
+  };
+  // Spielstile: Jede Partie bekommt einen anderen, nach einigen Runden wechselt er. mul verschiebt Vorlieben, like macht Einheiten beim Bauen beliebter.
+  // Schwer und Brutal rechnen auch ohne den Stil und mit einem anderen und nehmen, was besser ausgeht.
+  const STYLES = [
+    { name: 'Ausgewogen', mul: {}, like: { tank: 60, htank: 60 } },
+    { name: 'Landnahme', mul: { early: 1.4, expand: 1.1, hold: 1.2 }, like: { inf: 30, spz: 40, tank: 50, htank: 40 } },
+    { name: 'Luftoffensive', mul: { early: 0.8, push: 1.1 }, like: { heli: 85, bomb: 85, jet: 55, tank: 50, htank: 40 } },
+    { name: 'Panzerkeil', mul: { early: 0.7, atk: 1.1, push: 1.2 }, like: { tank: 90, htank: 100 } },
+    { name: 'Belagerung', mul: { care: 1.15, hold: 1.2 }, like: { art: 100, aa: 40, tank: 50, htank: 40 } },
+    { name: 'Überfall', mul: { early: 0.4, block: 1.4, push: 1.15 }, like: { spz: 60, heli: 50, tank: 60, htank: 50 } },
+    { name: 'Seemacht', sea: true, mul: {}, like: { cru: 75, sub: 80, bat: 85, car: 60, tank: 50, htank: 40 } },
+  ];
+  const styleOf = (s, m, turn = 0) => { // hängt nur von Partie, Seite und Abschnitt ab: gleicher Stand, gleiche Entscheidung
+    if (!s.seed) return STYLES[0];
+    const pool = STYLES.filter(x => !x.sea || m.sea >= 0.5); let h = Math.imul(s.seed + s.turn * 7717 + ((s.round / 12) | 0) * 104729, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13;
+    return pool[((h >>> 0) + turn) % pool.length];
   };
   const capValue = c => c === 'Q' ? 3000 : c === 'C' ? 350 : 600;
 
@@ -54,6 +70,10 @@
 
   function context(s, W, rng) {
     const m = R.getMap(s.map), me = s.turn, ctx = { s, m, me, W, rng, threats: [], goal: new Map(), waiting: new Set(), claimed: new Set(), ferry: new Map(), prizes: new Map() };
+    const style = W.style ? styleOf(s, m, W.style - 1) : STYLES[0]; ctx.style = style;
+    ctx.W = W = { ...W }; for (const k in style.mul) if (W[k]) W[k] *= 1 + (style.mul[k] - 1) * W.flair;
+    // Anfangs entscheiden die freien Städte: bis Runde 5 voller Vorrang, danach bis Runde 11 abnehmend
+    ctx.early = W.early * Math.max(0, Math.min(1, (11 - s.round) / 6));
     const mine = s.units.filter(u => u.owner === me && !u.in), foes = s.units.filter(u => u.owner !== me && !u.in);
     ctx.foes = foes;
     for (const e of [...foes, ...s.units.filter(u => u.owner !== me && R.onDeck(s, u))]) { // auch Flugzeuge auf Trägern drohen
@@ -68,6 +88,21 @@
     ctx.ratio = Math.max(0.2, Math.min(1.4, (sum(foes) / sum(mine)) ** 1.5)) * Math.max(0.55, 1 - Math.max(0, s.round - 14) * 0.02);
     ctx.win = s.round > 6 && sum(mine) > 1.5 * sum(foes); // klar überlegen: auf das Hauptquartier drängen
     if (ctx.win) { ctx.W = W = { ...W, push: W.push * 1.6 }; ctx.ratio *= 0.6; }
+    // Lage: Armee, Gebäude und Kasse zusammen. Über 0 führt die KI, unter 0 liegt sie zurück.
+    const own = p => m.buildings.reduce((n, i) => n + (s.owner[i] === p ? (m.t[i] === 'C' || m.t[i] === 'Q' ? 1 : 1.5) : 0), 1);
+    ctx.lead = Math.log((sum(mine) + s.money[me]) / (sum(foes) + (s.fog ? 0 : s.money[1 - me]))) + 0.7 * Math.log(own(me) / own(1 - me));
+    // Zurückliegen heißt: Gebiet halten statt vorstürmen
+    if (s.round > 4 && ctx.lead < -0.5) ctx.W = W = { ...W, hold: W.hold * 1.5, push: W.push * W.retreat };
+    // Eigene Gebäude, die ein gegnerischer Trupp gerade einnimmt oder im nächsten Zug erreicht, mit ihrer Dringlichkeit
+    ctx.raids = new Map(); ctx.raiders = new Map();
+    for (const e of foes) if (UNITS[e.type].captures) for (const i of m.buildings) if (s.owner[i] === me || (s.owner[i] < 0 && ctx.early > 0)) { // anfangs auch Trupps, die freie Städte wegschnappen
+      const d = toTile(m, 'foot', i)[e.i]; if (d > 2 * UNITS[e.type].move) continue;
+      const v = (s.owner[i] < 0 ? W.deny * Math.min(1, 2 * ctx.early) : 1) * capValue(m.t[i]) * (e.i === i ? (e.cap ? 1 : 0.8) : d <= UNITS[e.type].move ? 0.6 : 0.25);
+      ctx.raiders.set(e, Math.max(ctx.raiders.get(e) || 0, v)); if (d <= UNITS[e.type].move && s.owner[i] === me) ctx.raids.set(i, Math.max(ctx.raids.get(i) || 0, v));
+    }
+    // Gegnerische Werke: Wer darauf steht, verhindert dort jeden Nachschub. Lohnt vor allem, wenn der Gegner Geld zum Bauen hat.
+    const purse = s.fog ? 1500 : s.money[1 - me] + R.income(s, 1 - me);
+    ctx.works = new Map(); for (const i of m.buildings) if (TILES[m.t[i]].builds && s.owner[i] === 1 - me) ctx.works.set(i, (m.t[i] === 'F' ? 260 : 200) * Math.min(1, purse / 1200));
     ctx.homes = {};
     for (const c of ['land', 'air', 'sea']) ctx.homes[c] = m.buildings.filter(i => s.owner[i] === me && TILES[m.t[i]].serves === c);
     ctx.myHQ = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === me);
@@ -78,7 +113,7 @@
     for (const u of caps) for (const i of ctx.open) {
       const f = toTile(m, 'foot', i)[u.i]; if (f >= FAR) continue;
       const turns = Math.ceil(f / UNITS[u.type].move), o = s.occ[i], c = m.t[i];
-      let v = (c === 'Q' ? (ctx.win ? 2600 : 900) : capValue(c) * (s.owner[i] < 0 ? 1.25 : 1)) / (1 + turns);
+      let v = (c === 'Q' ? (ctx.win ? 2600 : 900) : capValue(c) * (s.owner[i] < 0 ? 1.25 + 0.6 * ctx.early : 1)) / (1 + turns);
       if (u.i === i && u.cap) v += 5000;
       if (o && o !== u) v *= o.owner === me ? (UNITS[o.type].captures ? 0.2 : 0.7) : 0.5;
       pairs.push([v, u, i]);
@@ -92,7 +127,9 @@
     ctx.transports = mine.filter(u => UNITS[u.type].carry && UNITS[u.type].carry !== 'air' && UNITS[u.type].cls !== 'land');
     ctx.decks = mine.filter(u => UNITS[u.type].carry === 'air');
     ctx.wings = s.units.filter(u => u.owner === me && UNITS[u.type].cls === 'air' && UNITS[u.type].max);
-    if (ctx.remote.length) {
+    // Freie Gebäude, zu denen ein Trupp vom nächsten Werk aus lange laufen müsste: dafür lohnt am Anfang ein Transporthubschrauber
+    ctx.afar = W.lift && ctx.early > 0 ? ctx.open.filter(i => s.owner[i] < 0 && plants.length && Math.min(...plants.map(p => toTile(m, 'foot', i)[p])) > 11).length : 0;
+    if (ctx.remote.length || (ctx.afar && ctx.transports.length)) {
       for (const u of caps) if (!ctx.goal.has(u)) ctx.waiting.add(u);
       // Jeder leere Transporter bekommt einen Trupp, notfalls einen mit weitem Fußweg
       let free = ctx.transports.filter(t => !R.cargoOf(s, t).length).length - ctx.waiting.size;
@@ -132,10 +169,12 @@
       let g = Math.min(e.hp, d * u.hp / 100) / 100 * prize(ctx, e) - 0.35 * (U.min > 1 ? 0 : R.weapon(e, u.type)[0]) * e.hp / 1e4 * U.cost;
       if (ctx.myHQ !== undefined && UNITS[e.type].captures && toTile(m, 'foot', ctx.myHQ)[e.i] <= 7) g = g * 2 + 250;
       if (e.cap) g += 150;
+      if (ctx.raiders.has(e)) g += ctx.W.hold * 0.5 * ctx.raiders.get(e);
       if (UNITS[e.type].carry === 'air') g += 200 + 0.4 * R.cargoOf(s, e).reduce((n, x) => n + value(x), 0); // Träger samt Flugzeugen ist ein Hauptziel
       out.push([Math.max(15, g), f]);
     }
     if (U.cls === 'land' && U.max && ctx.foeHQ !== undefined) { const f = toTile(m, U.kind, ctx.foeHQ); if (f[u.i] < FAR) out.push([ctx.win ? 700 : 260, f]); }
+    if (U.max && !U.captures && U.min <= 1 && u.hp > 40) for (const [i, v] of ctx.works) if (!s.occ[i] || s.occ[i] === u) { const f = toTile(m, U.kind, i); if (f[u.i] <= 2 * U.move) out.push([ctx.W.block * v * 0.6, f]); }
     const mv = U.move;
     return out.sort((a, b) => b[0] / (1 + b[1][u.i] / mv) - a[0] / (1 + a[1][u.i] / mv)).slice(0, 6);
   }
@@ -188,7 +227,7 @@
         progress = i => w.length ? Math.max(...w.map(f => 260 / (1 + f[i] / mv))) + go(i) : ctx.plants.length ? 60 / (1 + Math.min(...ctx.plants.map(p => Math.max(0, R.dist(m, i, p) - 1))) / mv) : 0; // ohne Auftrag neben der Fabrik auf neue Trupps warten
       }
     } else if (ctx.goal.has(u)) {
-      const t = ctx.goal.get(u), f = toTile(m, 'foot', t), v = m.t[t] === 'Q' ? 900 : capValue(m.t[t]);
+      const t = ctx.goal.get(u), f = toTile(m, 'foot', t), v = (m.t[t] === 'Q' ? 900 : capValue(m.t[t])) * (s.owner[t] < 0 ? 1 + 0.3 * ctx.early : 1);
       const go = pull(f, u.i, mv, W.push);
       progress = i => 0.75 * v / (1 + f[i] / mv) + go(i);
     } else {
@@ -211,6 +250,11 @@
       if (ctx.waiting.has(u) && m.cost.lander[i]) pos -= 60; // Strand für das Schiff frei halten
       if (goHome) pos += (empty ? 4 : 1.2) * U.cost * 0.5 / (1 + homeDist(i) / mv);
       if (i === ctx.myHQ && ctx.foes.some(e => e.hp > 0 && UNITS[e.type].captures && toTile(m, 'foot', i)[e.i] <= UNITS[e.type].move)) pos += 300;
+      if (ctx.works.has(i) && !U.captures) { // Werk blockieren, aber dem eigenen Trupp Platz machen, der es einnehmen kann
+        const taker = [...ctx.goal].some(([x, b]) => b === i && x !== u && x.hp > 0 && toTile(m, 'foot', i)[x.i] <= UNITS[x.type].move);
+        pos += taker ? -120 : Math.max(0, W.block * ctx.works.get(i) * Math.min(1, u.hp / 60) - 0.6 * risk); // nur, wo die Einheit den Gegenschlag übersteht
+      }
+      if (ctx.raids.has(i) && U.cls !== 'air') pos += W.hold * 0.3 * ctx.raids.get(i); // Wer auf dem Gebäude steht, schützt es
       if (i === u.i) here = pos;
       sense.set(i, pos);
       put(pos, deck ? 480 : -1000, { to: i, act: 'wait' }); // Träger fährt vor, dann starten die Flugzeuge
@@ -224,6 +268,7 @@
         if (kill) { v += 60 + cost * 0.22; if (UNITS[e.type].carry) for (const x of R.cargoOf(s, e)) v += worthOf(s, x) * x.hp / 100; }
         else if (!f.back) v += 25;
         if (e.cap) v += capValue(m.t[e.i]) * (m.t[e.i] === 'Q' ? 3 : 0.5) * (kill ? 1 : f.hit / 100);
+        if (ctx.raiders.has(e)) v += W.hold * 0.6 * ctx.raiders.get(e) * (kill ? 1 : f.hit / 100);
         if (f.back >= u.hp) v -= U.cost * 0.3;
         // Gegenschlag einrechnen, vor allem bei teuren Flugzeugen. Kein Verbot: Ein lohnender Treffer darf Schaden kosten.
         const left = u.hp - f.back, extra = left > 0 ? (U.cls === 'air' ? W.flak : W.brave) * (ctx.win ? 0.6 : 1) * danger(i, left) : 0;
@@ -263,7 +308,8 @@
     // Heimatverteidigung: gelandete Trupps nahe Hauptquartier oder Werken brauchen Gegner am Boden
     const base = m.buildings.filter(b => s.owner[b] === me && (m.t[b] === 'Q' || TILES[m.t[b]].builds)), close = (u, d) => base.some(b => toTile(m, 'foot', b)[u.i] <= d);
     const raid = foes.filter(e => !e.in && UNITS[e.type].captures && close(e, 9)).length + 0.5 * foes.filter(e => e.in && UNITS[e.type].captures && base.some(b => R.dist(m, b, e.i) <= 9)).length;
-    const guard = raid ? Math.max(0, Math.min(3, raid - 0.7 * mine.filter(u => !u.in && UNITS[u.type].cls === 'land' && UNITS[u.type].max && u.hp > 40 && close(u, 9)).length)) : 0;
+    const outer = [...ctx.raiders].filter(([e, v]) => e.hp > 0 && v >= 200 && (e.cap || s.round > 8) && !close(e, 9)).length; // Trupps an Städten weiter draußen
+    const guard = raid ? Math.max(0, Math.min(3, raid - 0.7 * mine.filter(u => !u.in && UNITS[u.type].cls === 'land' && UNITS[u.type].max && u.hp > 40 && close(u, 9)).length)) : Math.min(1, 0.4 * outer * W.hold);
     // Schon vergebene Ziele, für die ein neuer Trupp trotzdem deutlich schneller wäre
     const when = new Map(); for (const [u, b] of ctx.goal) if (u.hp > 0) when.set(b, toTile(m, 'foot', b)[u.i] / UNITS[u.type].move);
     const late = b => (when.has(b) ? when.get(b) : 99) > 6, spot = new Map();
@@ -276,7 +322,7 @@
         // nicht in einen beschossenen Hafen
         if (ctx.threats.reduce((n, { e, can }) => n + (e.hp > 0 && can[i] ? R.damage(s, e, { type: t, owner: me, hp: 100, i }, e.hp, i) : 0), 0) >= 35) continue;
         v = (W.deck === undefined ? 700 : W.deck) * m.sea + 110 * Math.min(4, wings); }
-      else if (U.carry) { if (t !== 'thel' || !ctx.remote.length || ferries >= Math.min(Math.max(3, Math.min(6, Math.ceil(load / 4))), Math.ceil(load / 3)) || (ferries && queue <= idle)) continue; v = (ferries ? 600 : 800) * Math.max(0.6, W.expand); }
+      else if (U.carry) { if (t === 'thel' && !ctx.remote.length && ctx.afar >= 4 && ferries < Math.min(W.lift, ctx.afar / 4)) v = 700; else if (t !== 'thel' || !ctx.remote.length || ferries >= Math.min(Math.max(3, Math.min(6, Math.ceil(load / 4))), Math.ceil(load / 3)) || (ferries && queue <= idle)) continue; else v = (ferries ? 600 : 800) * Math.max(0.6, W.expand); }
       else {
         let eff = 0, vul = 0;
         for (const e in mix) { const w = mix[e] / total; eff += w * Math.min(100, R.weapon({ type: t, ammo: 9 }, e)[0]) / 100 * UNITS[e].cost; vul += w * Math.min(100, R.weapon({ type: e, ammo: 9 }, t)[0]) / 100 * U.cost; }
@@ -295,7 +341,7 @@
           for (const b of ctx.open) {
             if (ctx.claimed.has(b) && !late(b) || ctx.booked.has(b)) continue;
             const f = toTile(m, 'foot', b)[i]; if (f >= FAR) continue;
-            const g = (s.owner[b] < 0 ? 1 : 0.12) * (m.t[b] === 'C' ? 75 : 95) * Math.max(0, 11 - f / U.move);
+            const g = (s.owner[b] < 0 ? 1 + 0.25 * ctx.early : 0.12) * (m.t[b] === 'C' ? 75 : 95) * Math.max(0, 11 - f / U.move);
             if (g > top) { top = g; if (t === 'inf') spot.set(i, b); }
           }
           if (ctx.remote.length && queue < 2 * idle && queue + aboard < Math.ceil(load)) top = Math.max(top, freeFar > aboard + queue ? 480 : 200);
@@ -303,6 +349,7 @@
           if (!top && ctx.remote.length && v < 60) continue; // kein Trupp ohne Aufgabe auf die Insel stellen
         }
       }
+      if (ctx.style.like[t]) v += W.flair * ctx.style.like[t] * 3 / (3 + count(t)); // Vorliebe lässt nach, je mehr davon schon da sind
       if (W.noise) v += (ctx.rng() - 0.5) * W.noise;
       if (W.dna && W.dna.has('b' + i)) v += 2 * quirk(W.dna.get('b' + i), t.charCodeAt(0) * 31 + t.length + t.charCodeAt(1));
       const o = { v, i, type: t, ship };
@@ -360,6 +407,8 @@
       if (U.carry === 'air') { if (k > 0) { let d = 40; for (const e of s.units) if (e.owner !== me && !e.in) d = Math.min(d, R.dist(m, e.i, u.i)); v -= 12 * Math.max(0, d - 8) + 25 * Math.max(0, 5 - d); } }
       else if (k > 0 && hq !== undefined && !U.captures) v -= R.dist(m, u.i, hq) * (4 + U.cost * 0.008);
     }
+    // Besetzte Werke bringen keinen Nachschub
+    for (const i of m.buildings) if (TILES[m.t[i]].builds && s.owner[i] >= 0 && s.occ[i] && s.occ[i].owner !== s.owner[i]) v += (s.owner[i] === me ? -1 : 1) * LEVELS.schwer.W.jam;
     const worth = Math.max(450, 650 - s.round * 10); // Einkommen der kommenden Runden
     for (const i of m.buildings) {
       const w = worth + (m.t[i] === 'C' ? 0 : 350), o = s.owner[i], f = toTile(m, 'foot', i);
@@ -375,9 +424,9 @@
   const random = seed => () => { seed = (Math.imul(seed, 48271) + 11) & 0x7fffffff; return seed / 0x7fffffff; };
   // Generator: rechnet in Häppchen, damit die Oberfläche flüssig bleibt. over() beendet die Suche vorzeitig.
   function* think(s, level = 'schwer', over = () => false) {
-    s = blind(s); const L = LEVELS[level], me = s.turn, seed = s.round * 977 + me * 31 + s.units.length;
+    s = blind(s); const L = LEVELS[level], me = s.turn, seed = s.round * 977 + me * 31 + s.units.length + (s.seed || 0) % 99991 * 13;
     if (!L.search) return playTurn(R.clone(s), L.W, random(seed));
-    const base = L.W, tries = [{}, { fear: 0.2 }, { fear: 0.95 }, { atk: 1.9, care: 0.6 }, { prog: 1.3, fear: 0.35 }, { fear: 1.6, care: 1.1 }, { prog: 0.5 }, { expand: 0.4 }, { expand: 1.7 }, { push: 80 }];
+    const base = L.W, tries = [{}, { fear: 0.2 }, { fear: 0.95 }, { atk: 1.9, care: 0.6 }, { prog: 1.3, fear: 0.35 }, { fear: 1.6, care: 1.1 }, { prog: 0.5 }, { expand: 0.4 }, { expand: 1.7 }, { push: 80 }, { early: 0, deny: 0 }, { block: 2 }];
     if (R.canPower(s)) tries.push({ power: false }, { power: false, fear: 0.95 });
     const m = R.getMap(s.map), dice = random(seed + 4711), genes = s.units.filter(u => u.owner === me).map(u => u.id).concat(m.buildings.filter(i => s.owner[i] === me && TILES[m.t[i]].builds).map(i => 'b' + i));
     let best = null, n = 0;
@@ -436,8 +485,18 @@
       if (s.fog && s.winner < 0 && ((r && r.ambush) || (seen(s) > before && looks++ < 3))) { acts = decide(s, level); n = -1; }
     }
   }
+  // Aussichtslos? Einmal je eigenem Zug fragen: ab Runde 8 und drei Züge in Folge weit unterlegen, gerechnet nur mit dem, was die Seite sieht.
+  // Die Schwelle ist an Partien KI gegen KI gemessen: Dort hat keine so unterlegene Seite das Spiel noch gedreht.
+  function hopeless(s) {
+    const me = s.turn, c = blind(s), m = R.getMap(s.map), own = p => m.buildings.filter(i => s.owner[i] === p).length;
+    const army = p => c.units.reduce((v, u) => v + (u.owner === p ? UNITS[u.type].cost * u.hp / 100 : 0), p === me || !s.fog ? s.money[p] : 0);
+    const nearWin = s.units.some(u => u.owner === me && u.cap && m.t[u.i] === 'Q' && s.owner[u.i] !== me);
+    const bad = s.round >= 8 && !nearWin && army(me) <= army(1 - me) * 0.4 && own(me) <= own(1 - me) * 0.6;
+    s.doom = [0, 1].map(p => p === me ? (bad ? ((s.doom || [])[p] || 0) + 1 : 0) : (s.doom || [])[p] || 0);
+    return s.doom[me] >= 3;
+  }
   function decide(s, level) { const g = think(s, level); let r; do r = g.next(); while (!r.done); return r.value; }
 
-  const AI = { LEVELS, think, decide, run, seen, blind, remember, valid, apply, playTurn, evaluate };
+  const AI = { LEVELS, think, decide, run, seen, blind, remember, valid, apply, playTurn, evaluate, hopeless, STYLES, styleOf };
   if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(this);

@@ -42,12 +42,14 @@
   <button id="codex">Einheiten nachschlagen</button>
   <div class="pair"><button id="music"></button><button id="sound"></button></div>
   <button id="scenes"></button>
+  <button id="quit"></button>
   <button id="new">Neue Partie / Hauptmenü<small>Deine Partie bleibt gespeichert</small></button>
 </dialog>
 <dialog id="menu">
   <h1>Stahlküste</h1>
   <p id="lead">Erobere das gegnerische Hauptquartier oder zerstöre alle Einheiten.</p>
   <p id="tip" hidden></p>
+  <button id="share" hidden></button>
   <h2>Karte</h2><div class="cards" id="maps"></div>
   <h2>Gegner</h2><div class="chips" id="levels"></div>
   <h2>Extras</h2><div class="chips" id="extras"></div>
@@ -63,6 +65,7 @@
 <script src="src/world.js"></script>
 <script src="src/battle.js"></script>
 <script src="src/music.js"></script>
+<script src="src/partien.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/app.js"></script>
 </body>

@@ -6,7 +6,7 @@
   const pic = (type, team = 0, k = 2) => { const c = document.createElement('canvas'), a = Art.unit(type, team, 0, k); c.width = a.width; c.height = a.height; c.getContext('2d').drawImage(a, 0, 0); return c; };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem('stahlkueste-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('stahlkueste-' + k, JSON.stringify(v)); } catch (e) { /* ohne Speicher weiterspielen */ } } };
 
-  const opt = { map: R.MAPS[0].id, level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, ...(store.get('opt') || {}) };
+  const opt = { map: R.MAPS[0].id, level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, yield: true, ...(store.get('opt') || {}) };
   if (!R.MAPS.some(d => d.id === opt.map)) opt.map = R.MAPS[0].id; // gemerkte Karte gibt es nicht mehr
   let s = R.newGame(opt.map, opt.cos), m = R.getMap(s.map), level = opt.level, game = 0, busy = false, thinking = false;
   let sel = null, area = null, dest = null, drop = null, shop = -1, deck = null, foeView = null, cur = 0, hot = null, aim = null, armed = null, fx = [], moving = null;
@@ -171,8 +171,10 @@
     $('end').className = armed === 'end' ? 'main ask' : 'main';
     $('end').disabled = busy || s.winner >= 0 || !human();
     $('scenes').textContent = 'Kampfszenen ' + (opt.scenes ? 'an' : 'aus'); $('music').textContent = 'Musik ' + ['aus', 'leise', 'an'][opt.music]; $('sound').textContent = 'Effekte ' + (opt.sound ? 'an' : 'aus');
+    $('quit').replaceChildren(armed === 'quit' ? 'Wirklich aufgeben?' : 'Aufgeben', el('small', busy || !human() ? 'Geht nur in deinem Zug' : armed === 'quit' ? 'Nochmal tippen, dann gewinnt der Gegner' : 'Partie sofort beenden, der Gegner gewinnt')); $('quit').disabled = busy || s.winner >= 0 || !human();
+    $('quit').className = armed === 'quit' ? 'ask' : '';
     info(); popup();
-    if (game && !busy && !curtain && s.winner < 0 && human()) store.set('save', { level, state: R.save(s) }); // Handys beenden Seiten im Hintergrund
+    if (game && !busy && !curtain && s.winner < 0 && human()) store.set('save', { level, state: R.save(s), log: Log.now() }); // Handys beenden Seiten im Hintergrund
   }
   // Folgenreiche Knöpfe wollen zweimal getippt werden
   function sure(k) {
@@ -196,7 +198,7 @@
     } else if (deck && dest === null) {
       at = deck.i; p.append(el('h2', 'An Bord'), el('p', deck.done ? 'Der Träger ist fertig, an Bord geht es noch weiter.' : 'Auf der Karte ein Feld für den Träger wählen oder hier ein Flugzeug. Neu gebaute starten nächste Runde.'));
       for (const c of aboard(deck)) { const b = add('Starten: ' + U[c.type].name, `Stärke ${c.hp} %`, () => { clear(); sel = c; area = R.reach(s, c); cur = c.i; tone(420, 620, 0.1); refresh(); cv.focus({ preventScroll: true }); }, 'main'); b.dataset.id = c.id; }
-      if (yard(deck)) { for (const t in U) if (U[t].deck) { const tr = deck, b = add('Bauen: ' + U[t].name, `${U[t].cost} Geld · ${t === 'nav' ? 'gegen Flugzeuge' : 'gegen Schiffe'}`, () => { R.launch(s, tr.id, t); tone(240, 620, 0.18); refresh(); cv.focus({ preventScroll: true }); }); b.dataset.make = t; b.disabled = !R.canLaunch(s, tr, t); } }
+      if (yard(deck)) { for (const t in U) if (U[t].deck) { const tr = deck, b = add('Bauen: ' + U[t].name, `${U[t].cost} Geld · ${t === 'nav' ? 'gegen Flugzeuge' : 'gegen Schiffe'}`, () => { R.launch(s, tr.id, t); Log.add({ act: 'build', i: tr.i, type: t, deck: tr.id }); tone(240, 620, 0.18); refresh(); cv.focus({ preventScroll: true }); }); b.dataset.make = t; b.disabled = !R.canLaunch(s, tr, t); } }
       else if (s.wing) p.append(el('p', deck.made === s.round ? 'Diese Runde wurde hier schon gebaut.' : 'Kein Platz für ein weiteres Flugzeug.'));
       add('Schließen', null, cancel);
     } else if (sel && dest !== null) {
@@ -214,7 +216,7 @@
       add('Zurück', null, cancel);
     } else if (shop >= 0) {
       at = shop; p.className = 'sheet shop'; const cls = R.TILES[m.t[shop]].builds;
-      for (const t in U) if (U[t].cls === cls && !U[t].deck) { const b = el('button'), d = el('span', U[t].name); d.append(el('small', U[t].info)); b.append(pic(t, s.turn), d, el('b', U[t].cost)); b.disabled = !R.canBuild(s, shop, t); b.onclick = () => { R.build(s, shop, t); tone(240, 620, 0.18); shop = -1; refresh(); cv.focus({ preventScroll: true }); }; p.append(b); }
+      for (const t in U) if (U[t].cls === cls && !U[t].deck) { const b = el('button'), d = el('span', U[t].name); d.append(el('small', U[t].info)); b.append(pic(t, s.turn), d, el('b', U[t].cost)); b.disabled = !R.canBuild(s, shop, t); b.onclick = () => { R.build(s, shop, t); Log.add({ act: 'build', i: shop, type: t }); tone(240, 620, 0.18); shop = -1; refresh(); cv.focus({ preventScroll: true }); }; p.append(b); }
       add('Schließen', null, cancel);
     }
     if (at === null) return;
@@ -262,9 +264,10 @@
   const blast = i => { scan(); if (lit(i)) fx.push({ i, len: 460, end: performance.now() + 460 }); sfx('boom'); };
   // Weg bis zum Ziel oder bis vor einen verborgenen Gegner
   function route(u, to, r) { const p = R.pathTo(s, u, to, r), t = R.trap(s, u, to, r); return t === null || !p ? p : p.slice(0, p.indexOf(t) + 1); }
+  const perform = a => { const r = R.perform(s, a); Log.add(a); return r; }; // ausführen und aufzeichnen
   async function execute(a) { // Aktion zeigen und ausführen
     const w = s.units.find(e => e.id === a.id);
-    if (R.trap(s, w, a.to) !== null) { const r = R.perform(s, a); moving = null; float(r.at, 'Hinterhalt!', '#ffd45e'); tone(300, 110, 0.35, 'sawtooth'); refresh(); await wait(700); return r; }
+    if (R.trap(s, w, a.to) !== null) { const r = perform(a); moving = null; float(r.at, 'Hinterhalt!', '#ffd45e'); tone(300, 110, 0.35, 'sawtooth'); refresh(); await wait(700); return r; }
     const u = w, e = a.target && s.units.find(x => x.id === a.target);
     if (e) {
       if (!human()) await follow(e.i);
@@ -275,11 +278,11 @@
         await Battle.play($('battle'), { type: [L.type, Q.type], hp: [L.hp, Q.hp], after: [after(L), after(Q)], first: u.owner, counter: f.back > 0, ch: m.t[i], sfx }, calm ? 4 : 1);
         $('arena').hidden = true; Music.duck(false);
       }
-      R.perform(s, a); moving = null;
+      perform(a); moving = null;
       if (!opt.scenes || f.hit >= se) blast(i); float(i, '−' + f.hit); if (f.back) { float(a.to, '−' + f.back); if (f.back >= su) blast(a.to); }
       await wait(opt.scenes ? 260 : 520);
     } else {
-      const r = R.perform(s, a); moving = null; scan(); if (!lit(a.to)) return r;
+      const r = perform(a); moving = null; scan(); if (!lit(a.to)) return r;
       if (a.act === 'capture') { float(a.to, r.captured ? 'Erobert!' : Math.round(u.cap / R.capNeed(m, a.to) * 100) + ' %', '#fff3b0'); tone(r.captured ? 440 : 330, r.captured ? 880 : 380, 0.25); await wait(380); }
       else if (a.act === 'supply') float(a.to, 'Versorgt', '#bff3b4'); else if (a.act === 'wait') tone(300, 260, 0.05);
       if (r.ambush) float(r.at, 'Besetzt!', '#ffd45e');
@@ -296,15 +299,16 @@
   async function say(text, sub, ms = 1100) { const b = $('banner'); b.replaceChildren(text, el('small', sub || '')); b.hidden = false; await wait(ms); b.hidden = true; }
   async function power(byAI) {
     if ((busy && byAI !== true) || !R.canPower(s)) return;
-    const c = R.co(s, s.turn), id = game; busy = true; clear(); R.usePower(s); tone(220, 880, 0.5, 'sawtooth'); refresh(); await say(c.title, `${c.name}: ${c.power}`, 1500);
+    const c = R.co(s, s.turn), id = game; busy = true; clear(); R.usePower(s); Log.add({ act: 'power' }); tone(220, 880, 0.5, 'sawtooth'); refresh(); await say(c.title, `${c.name}: ${c.power}`, 1500);
     if (id !== game) return; if (human()) { busy = false; refresh(); }
   }
   function finish() {
     if (s.winner < 0) return false;
-    clear(); store.set('save', null); refresh(); Music.play(null); (level === 'two' || s.winner === 0 ? [262, 330, 392, 523] : [392, 330, 262, 196]).forEach((f, i) => setTimeout(() => tone(f, f, 0.25), i * 150));
+    clear(); store.set('save', null); Log.done(s); refresh(); Music.play(null); (level === 'two' || s.winner === 0 ? [262, 330, 392, 523] : [392, 330, 262, 196]).forEach((f, i) => setTimeout(() => tone(f, f, 0.25), i * 150));
     const id = game, won = level === 'two' ? Art.TEAM[s.winner].name + ' siegt!' : s.winner === 0 ? 'Sieg!' : 'Niederlage';
+    const how = !s.quit ? `Entschieden in Runde ${s.round}` : `${level !== 'two' && s.winner === 1 ? 'Du hast' : Art.TEAM[1 - s.winner].name + ' hat'} in Runde ${s.round} aufgegeben`;
     document.documentElement.style.setProperty('--team', Art.TEAM[s.winner].D);
-    say(won, `Entschieden in Runde ${s.round}`, 3200).then(() => { if (id === game) menu(`${won} Entschieden in Runde ${s.round}. Lust auf eine Revanche?`); });
+    say(won, how, 3200).then(() => { if (id === game) menu(`${won} ${how}. Lust auf eine Revanche?`); });
     return true;
   }
   let home = null; // wohin die Kamera nach dem Gegnerzug zurückkehrt
@@ -312,13 +316,14 @@
     const id = game;
     for (;;) {
       busy = true; clear(); refresh(); Music.play(s.cos[s.turn]);
-      if (human()) store.set('save', { level, state: R.save(s) });
+      if (human()) store.set('save', { level, state: R.save(s), log: Log.now() });
       if (s.fog && level === 'two') { // Gerät weitergeben, ohne etwas zu verraten
         curtain = true; refresh(); $('whose').textContent = Art.TEAM[s.turn].name + ' ist dran'; $('pass').showModal();
         await new Promise(r => { $('ready').onclick = r; }); $('pass').close(); if (id !== game) return; curtain = false; refresh(); }
       const news = s.wx && s.turn === 0 && s.round > 1 && s.sky !== R.skyAt(s.wx, s.round - 1) ? R.SKIES[s.sky] : null;
       await say(Art.TEAM[s.turn].name, news ? `Runde ${s.round} · ${news.name}: ${news.info}` : `Runde ${s.round}`, news ? 1900 : 900); if (id !== game) return;
       if (human()) { busy = false; refresh(); if (home !== null) { const i = home; home = null; follow(i); } return; }
+      if (opt.yield && AI.hopeless(s)) { R.resign(s); Log.add({ act: 'quit' }); finish(); busy = false; return; }
       thinking = true; refresh();
       const plan = async max => {
         const t0 = performance.now(), gen = AI.think(s, level, () => performance.now() - t0 > max); let r, slot = performance.now();
@@ -331,7 +336,7 @@
         if (!AI.valid(s, acts[n])) { acts = await plan(1500); if (id !== game) return; n = -1; continue; }
         const a = acts[n], before = AI.seen(s); let r = null;
         if (a.act === 'power') { await power(true); }
-        else if (a.act === 'build') { AI.apply(s, a); if (lit(a.i)) { tone(240, 520, 0.12); await wait(120); } }
+        else if (a.act === 'build') { AI.apply(s, a); Log.add(a); if (lit(a.i)) { tone(240, 520, 0.12); await wait(120); } }
         else { const u = s.units.find(e => e.id === a.id); await slide(u, route(u, a.to)); if (id !== game) return; r = await execute(a); }
         if (id !== game) return;
         busy = true; refresh(); await wait(s.fog ? 15 : 60); AI.remember(s);
@@ -342,7 +347,8 @@
       if (finish()) { busy = false; return; }
     }
   }
-  function pass() { for (const u of R.endTurn(s)) { blast(u.i); float(u.i, 'Kein Treibstoff'); } }
+  function giveUp() { if (busy || s.winner >= 0 || !human() || !sure('quit')) return; $('opts').close(); R.resign(s); Log.add({ act: 'quit' }); finish(); }
+  function pass() { const lost = R.endTurn(s); Log.add({ act: 'end' }); for (const u of lost) { blast(u.i); float(u.i, 'Kein Treibstoff'); } }
   function endTurn() { if (busy || s.winner >= 0 || !human()) return;
     if (s.units.some(u => u.owner === s.turn && !u.done && !u.in) && !sure('end')) return;
     home = level === 'two' ? null : cur; clear(); pass(); if (!finish()) begin(); }
@@ -383,11 +389,20 @@
   }
 
   // --- Menü ---
+  let clip = ''; // Text liegt schon bereit, denn Safari erlaubt das Kopieren nur direkt beim Tippen
+  function share(done) {
+    const { fresh, all } = Log.count(), n = fresh || all; $('share').hidden = !all; clip = ''; $('share').disabled = true; Log.text().then(t => { clip = t; $('share').disabled = false; }, () => {});
+    $('share').textContent = done ? 'Kopiert, jetzt im Chat mit Claude einfügen' : `Spielverlauf kopieren (${n})`;
+  }
+  function copyText(t) { // Ersatzweg für ältere Browser
+    const a = el('textarea', t); a.readOnly = true; a.style.cssText = 'position:fixed;opacity:0'; $('menu').append(a); a.select(); a.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); a.remove(); return ok;
+  }
   function menu(lead) {
+    share();
     if (lead) $('lead').textContent = lead;
     Music.play('menu');
     const choose = (box, items, now, make, set) => { box.replaceChildren(...items.map(k => { const b = make(k); b.setAttribute('aria-pressed', k === now()); b.onclick = () => { set(k); store.set('opt', opt); [...box.children].forEach((c, n) => c.setAttribute('aria-pressed', items[n] === now())); label(); }; return b; })); };
-    const label = () => { if ($('extras').children[2]) $('extras').children[2].disabled = opt.level === 'two'; $('co0').textContent = opt.level === 'two' ? 'Kommandeur Nordküste' : 'Dein Kommandeur'; $('co1').textContent = opt.level === 'two' ? 'Kommandeur Rotes Kap' : 'Kommandeur des Gegners'; };
+    const label = () => { for (const n of [2, 4]) if ($('extras').children[n]) $('extras').children[n].disabled = opt.level === 'two'; $('co0').textContent = opt.level === 'two' ? 'Kommandeur Nordküste' : 'Dein Kommandeur'; $('co1').textContent = opt.level === 'two' ? 'Kommandeur Rotes Kap' : 'Kommandeur des Gegners'; };
     choose($('maps'), R.MAPS.map(d => d.id), () => opt.map, id => {
       const M = R.getMap(id), c = document.createElement('canvas'), z = 8, q = c.getContext('2d'); c.width = M.w * z; c.height = M.h * z;
       const col = { '.': '#93cb66', t: '#3f8f4e', m: '#9a8577', r: '#66b7ea', '#': '#8d929f', '=': '#c6cbd4', '~': '#3f8dd0', o: '#77859a', b: '#f3e0a4' }, st = R.newGame(id);
@@ -397,16 +412,21 @@
     const LV = { normal: ['Normal', 'Zum Einsteigen'], schwer: ['Schwer', 'Plant mit deinen Gegenangriffen'], brutal: ['Brutal', 'Rechnet viele Züge durch'], two: ['Zu zweit', 'Abwechselnd an einem Gerät'] };
     choose($('levels'), Object.keys(LV), () => opt.level, k => { const b = el('button', LV[k][0]); b.append(el('small', LV[k][1])); return b; }, k => { opt.level = k; });
     document.querySelectorAll('.cos').forEach(box => { const side = +box.dataset.side; choose(box, Object.keys(R.COS), () => opt.cos[side], k => { const b = el('button'), d = el('span', R.COS[k].name); d.append(el('small', R.COS[k].info)); b.append(World.portrait(k), d); return b; }, k => { opt.cos[side] = k; }); });
-    const EXTRA = { fog: ['Nebel des Krieges', 'Du siehst nur, was deine Truppen sehen'], weather: ['Wetter', 'Regen, Schnee und Sturm bremsen Truppen'], edge: ['Vorsprung für den Gegner', 'Die KI bekommt 25 % mehr Geld'], wing: ['Bordflugzeuge', 'Träger bauen eigene Flugzeuge an Bord'] };
+    const EXTRA = { fog: ['Nebel des Krieges', 'Du siehst nur, was deine Truppen sehen'], weather: ['Wetter', 'Regen, Schnee und Sturm bremsen Truppen'], edge: ['Vorsprung für den Gegner', 'Die KI bekommt 25 % mehr Geld'], wing: ['Bordflugzeuge', 'Träger bauen eigene Flugzeuge an Bord'], yield: ['KI darf aufgeben', 'Sie ergibt sich, wenn sie keine Chance mehr hat'] };
     $('extras').replaceChildren(...Object.keys(EXTRA).map(k => { const b = el('button'), set = () => { b.replaceChildren(`${EXTRA[k][0]}: ${opt[k] ? 'an' : 'aus'}`, el('small', EXTRA[k][1])); b.setAttribute('aria-pressed', !!opt[k]); }; b.onclick = () => { opt[k] = !opt[k]; store.set('opt', opt); set(); }; set(); return b; }));
     label(); $('resume').disabled = !store.get('save');
     if (!$('menu').open) $('menu').showModal();
     document.querySelectorAll('.cards [aria-pressed=true]').forEach(b => { const q = b.parentNode; q.scrollLeft = b.offsetLeft - q.offsetLeft - (q.clientWidth - b.offsetWidth) / 2; }); $('menu').scrollTop = 0;
   }
-  function launch(state, lv) { game++; s = state; level = lv; busy = thinking = curtain = false; moving = null; fx = []; $('banner').hidden = $('arena').hidden = true; clear(); $('menu').close(); setMap(); cur = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === s.turn) || 0; zoom(50); see(cur, 0); home = null; begin(); cv.focus({ preventScroll: true }); }
+  function launch(state, lv, log) { game++; s = state; level = lv; if (log === undefined) Log.begin(R, s, lv); else Log.resume(log); busy = thinking = curtain = false; moving = null; fx = []; $('banner').hidden = $('arena').hidden = true; clear(); $('menu').close(); setMap(); cur = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === s.turn) || 0; zoom(50); see(cur, 0); home = null; begin(); cv.focus({ preventScroll: true }); }
   $('start').onclick = () => launch(R.newGame(opt.map, opt.cos.slice(), { fog: opt.fog, weather: opt.weather, wing: opt.wing, edge: opt.edge && opt.level !== 'two', seed: Math.random() * 1e6 | 0 }), opt.level);
-  $('resume').onclick = () => { const v = store.get('save'); if (v) launch(R.load(v.state), v.level); };
-  $('more').onclick = () => $('opts').showModal(); $('back').onclick = () => $('opts').close(); $('new').onclick = () => { $('opts').close(); menu(); }; $('end').onclick = endTurn; $('close').onclick = () => $('book').close();
+  $('resume').onclick = () => { const v = store.get('save'); if (v) launch(R.load(v.state), v.level, v.log || null); };
+  $('share').onclick = async () => {
+    if (!clip) return; let ok = false;
+    try { await navigator.clipboard.writeText(clip); ok = true; } catch (e) { ok = copyText(clip); }
+    if (ok) { Log.copied(); share(true); } else $('share').textContent = 'Kopieren ging nicht, bitte nochmal tippen';
+  };
+  $('more').onclick = () => $('opts').showModal(); $('back').onclick = () => $('opts').close(); $('new').onclick = () => { $('opts').close(); menu(); }; $('end').onclick = endTurn; $('quit').onclick = giveUp; $('close').onclick = () => $('book').close();
   $('scenes').onclick = () => { opt.scenes = !opt.scenes; store.set('opt', opt); refresh(); };
   $('sound').onclick = () => { opt.sound = !opt.sound; store.set('opt', opt); refresh(); };
   $('pass').oncancel = e => e.preventDefault();

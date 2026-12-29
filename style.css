@@ -15,6 +15,7 @@ button.main { background: var(--gold); color: #2a1e05; border-bottom-color: #a87
 button.main small { color: #5c4510; }
 button.main:disabled { background: #3a4869; color: var(--text); border-bottom-color: var(--ink); opacity: .75; }
 button.main:disabled small { color: var(--soft); }
+button.ask, button.ask small { color: #2a0f06; }
 button.ask { background: #ff8a6b; border-bottom-color: #a13d22; }
 button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--gold); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -98,6 +99,7 @@ dialog :is(.cards, h1):focus { outline: 0; }
 @media (prefers-reduced-motion: reduce) { #banner { animation: none; } }
 
 /* Platz für Kamera-Aussparung und Home-Balken */
+#share { width: auto; min-height: 0; margin: 2px 0 -8px -8px; padding: 9px 8px; border: 0; background: none; box-shadow: none; color: var(--soft); font-size: 13px; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 #tip { margin-top: 8px; color: #a9deff; font-size: 14px; }
 header { padding-top: calc(5px + var(--t)); }
 aside { padding-bottom: calc(8px + var(--b)); }

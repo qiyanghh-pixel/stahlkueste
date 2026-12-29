@@ -179,7 +179,61 @@
       '..###.b~~~~~~mCtm~~~b#..t.'] },
   ];
   const MAPS = [
-    { id: 'kanal', name: 'Kanalzone', note: 'Schiffskanal teilt das Land, zwei Brücken weit außen', sea: 0.5, bonus: 0, own: [[2, 6], [4, 5], [6, 8], [4, 8], [11, 7], [3, 7], [4, 3], [7, 5]],
+    { id: 'wueste', name: 'Wüstensturm', note: 'Riesige Sandfläche, gekämpft wird um die Oasen', sea: 0, bonus: -300, own: [[2, 3], [5, 4], [3, 7], [7, 6], [3, 2], [6, 2], [8, 4], [5, 7]],
+      units: [['inf', 4, 6], ['inf', 6, 5], ['tank', 7, 5], ['spz', 8, 5], ['spz', 4, 8]], top: [
+      'mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm',
+      'mt.....t..bbbbmbbb..bb..bbbbbbbbbbbm',
+      'm..C..C..tbbbbbbbbCbbbbbbbbbmm..bbbm',
+      'm.Q.......bbC..tbbbbbbbbbbbbbb..bbbm',
+      'm....F..C.b..rr..bmmbbC..CbbbbCbbbbm',
+      'mt..#######..rrC.bbmb..rr#######bbbm',
+      'm...#..A..#bC...bmbbbC.rr#C...t#bm.m',
+      'm..F#C....#bbbbbbbbbbbt.C#.Crr.#Cb.m',
+      'mbbb#bbbbb################..rr.Cbbbm',
+      'mbbb#bbbbbbbbbAbb..rr..bbbbt..C#bbbm',
+      'mmmb#bbbbmbbbbt..t.rr.Cbbmmbbbb#bbbm'] },
+    { id: 'laender', name: 'Vier Länder', note: 'Meereskreuz und Brücken, zwei freie Länder zu erobern', sea: 0.6, bonus: -300, own: [[2, 3], [5, 3], [5, 6], [8, 6], [12, 8], [3, 6], [7, 3], [9, 3]],
+      units: [['inf', 4, 4], ['inf', 6, 6], ['tank', 7, 4], ['spz', 8, 4], ['boat', 12, 9]], top: [
+      'mm..t....t..tmb~~~~b.m...mt.....mm',
+      'm.......tm..t.b~~~~bm..t.......mtm',
+      '..t.m....tt.C..~~~~.t...C...t..ttt',
+      '..Qt.F.C.C....b~~~~b.C.t.t..tA....',
+      '...############====############...',
+      '..mt..#...t#C.b~~~~tt.#.Ft.#...C.t',
+      'm..C.F#.A..#.tH~~~~b.C#...t#C.tt..',
+      '.t....######..b~~~~.b.#m.mC#..m.t.',
+      '..C...#.t.t.H~~~~~~~~H.t.t.#.t.C..',
+      'bbbm.b#.m..b~~~~~~~~~~..b..#.b.b.b',
+      '~~~~~~=~~~~~~~~~b.~~~~~~~~~=~~~~~~',
+      '~~~~~~=~~~~~~~~bC.b~~~~~~~~=~~~~~~'] },
+    { id: 'perlen', name: 'Perlenkette', note: 'Panzer rollen über lange Brücken von Insel zu Insel', sea: 0.7, bonus: 250, own: [[3, 5], [4, 4], [6, 7], [4, 8], [9, 6], [3, 7], [6, 3], [7, 4]],
+      units: [['inf', 5, 4], ['inf', 5, 7], ['tank', 6, 5], ['spz', 7, 5], ['cru', 10, 7]], top: [
+      '~~~~~~~~~~~~~o~~~~~~~~~~~~~~~~~~~~~~',
+      '~~~~~~~~~~~~~~~~~~~~~o~~o~~~~~~~~~~~',
+      '~~~~bbb~~~~~~~bbHbb~~~o~~~mbbbbb~~~~',
+      '~~b.t.Cbb~~~~bCm.ttb~~~~~bC...t.bb~~',
+      '~bm.F.tCtb~~~b.C.tCb~~~~~btCtC..Cb~~',
+      '~b.Q.#####===#######~~~~~b.t###...H~',
+      '~bt..#t.tH~~~~bb.#.~~~o~~~bbtb#Cb.~~',
+      '~b.C.#F..b~~~~~~~=~~~~~~~~~~~~#b~~~~',
+      '~..tA#.C.b~~~~~~~=~~~~~~~~~~~~=~~~~~',
+      '~~.bt#tbb~~~~~~b.#Cbb~~~~~~~~~=~~~~~',
+      '~~~~b#.~~~~~~~btA#t.C.~~~~o~~~=~~o~~'] },
+    { id: 'seen', name: 'Seenplatte', note: 'Viele Seen, dazwischen schmale Stege und Engstellen', sea: 0, bonus: 0, own: [[2, 2], [5, 3], [3, 6], [5, 6], [2, 4], [6, 1], [3, 8]],
+      units: [['inf', 4, 4], ['inf', 6, 4], ['tank', 4, 7], ['spz', 7, 4], ['spz', 5, 8]], top: [
+      'mt..m.t..tt.mtrrrr.mt..t...tt.mm',
+      '.....tC.tC.t..rrrr...t.ttt..tm..',
+      't.Q....###==##########trr.#t..m.',
+      'ttt.#F.#.rrrr.#mtCt..#.rrr#...mm',
+      '..C.#.t#mrrrrC#mtrr.C#.rrr#C..t.',
+      '..t.#..#trrrrt#.rrrr.#trr.#....t',
+      '..tF#A.#C.rrC.#trrrr.#C.tC#trr..',
+      'm...#.t#mtt...###==########trr.t',
+      '.t.C###########..#Ct..t...#rrrr.',
+      '.....#t.Ctrrr.#mA#tCrrrrr.#CrrCt',
+      'trrrt#.ttrrrrr#..#.rrrrrr.#mrr.t',
+      '.rrrr#t..rrrrr#..#rrrrrt..#.rrr.'] },
+    { id: 'kanal', name: 'Kanalzone', note: 'Schiffskanal teilt das Land, zwei Brücken weit außen', sea: 0.5, bonus: -150, own: [[2, 6], [4, 5], [6, 8], [4, 8], [11, 7], [3, 7], [4, 3], [7, 5]],
       units: [['inf', 5, 7], ['inf', 6, 6], ['tank', 7, 6], ['spz', 5, 4], ['boat', 12, 8]], top: [
       'mm.....t..mmtb~~~~..............',
       'm.......C...Cb~~~~....t..tt.t...',
@@ -217,7 +271,7 @@
       'm..#..ttmt#C......t#.mmt..#.t.',
       '.C.#..mm.t#.F.rr.A.#C.mm.C#..t',
       '...########..rrrr..#mtmmt.#...'] },
-    { id: 'ozean', name: 'Weites Blau', note: 'Trägerschlacht auf hoher See, Inseln als Trittsteine', sea: 1, bonus: 0, own: [[1, 9], [2, 7], [4, 13], [4, 10], [6, 9], [2, 11], [4, 7], [6, 12]],
+    { id: 'ozean', name: 'Weites Blau', note: 'Trägerschlacht auf hoher See, Inseln als Trittsteine', sea: 1, bonus: -200, own: [[1, 9], [2, 7], [4, 13], [4, 10], [6, 9], [2, 11], [4, 7], [6, 12]],
       units: [['inf', 3, 8], ['inf', 3, 11], ['thel', 5, 10], ['boat', 7, 9], ['cru', 8, 11]], top: [
       '..b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~tt',
       '..mbbb~~~~~~~~~~~~~~~~~~~~~~~~~.t.',
@@ -230,7 +284,7 @@
       '.t.#.b~~~~~~~~~~~~~~~~o~~~~btF#..m',
       '.Q####H~~~~~~~~tbCb~~~~~~~~H###...',
       't..#A~~~~~~o~~bAt.Cb~~~~~~~~b.#C..'] },
-    { id: 'canyon', name: 'Canyonlabyrinth', note: 'Enge Schluchten, über die Berge nur zu Fuß oder per Luft', sea: 0, bonus: 350, own: [[2, 2], [5, 2], [3, 5], [6, 5], [2, 4], [5, 4], [7, 2]],
+    { id: 'canyon', name: 'Canyonlabyrinth', note: 'Enge Schluchten, über die Berge nur zu Fuß oder per Luft', sea: 0, bonus: 200, own: [[2, 2], [5, 2], [3, 5], [6, 5], [2, 4], [5, 4], [7, 2]],
       units: [['inf', 4, 5], ['inf', 6, 3], ['tank', 5, 3], ['spz', 4, 4]], top: [
       'mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm',
       'mt......mmmmmmmmmm.....t.trr.m',
@@ -243,7 +297,7 @@
       'mmm.#mmmmmmmmm#mmmm#.mmmm#Cmmm',
       'mmm.#....C.mmt#.Cmm#.mmmm#.mmm',
       'mmm.##C####mmA##.mm#.mmmm#.mmm'] },
-    { id: 'dschungel', name: 'Dschungelfluss', note: 'Dichter Wald, gewundener Strom, spannend mit Nebel', sea: 0, bonus: -350, own: [[13, 1], [11, 4], [16, 4], [14, 5], [10, 2], [17, 2], [12, 6]],
+    { id: 'dschungel', name: 'Dschungelfluss', note: 'Dichter Wald, gewundener Strom, spannend mit Nebel', sea: 0, bonus: -650, own: [[13, 1], [11, 4], [16, 4], [14, 5], [10, 2], [17, 2], [12, 6]],
       units: [['inf', 12, 3], ['inf', 15, 3], ['spz', 14, 3], ['tank', 13, 4]], top: [
       'mmttttt.tmtt.t.ttt...t.tttmm',
       'tttttt.ttttttQ..ttt.tttt.t.t',
@@ -257,7 +311,7 @@
       'mttCtr=rrrrrr#.......#tt.rrr',
       '.tt.rr=ttt.rr=tttt.Ct#ttrrrt',
       '.t.rrr#tttC.r==ttt...#trrrtt'] },
-    { id: 'steppe', name: 'Weite Steppe', note: 'Offenes Land, drei Achsen, schnelle Panzerschlacht', sea: 0, bonus: 0, own: [[1, 5], [4, 4], [4, 7], [2, 7], [2, 3], [2, 5], [1, 8]],
+    { id: 'steppe', name: 'Weite Steppe', note: 'Offenes Land, drei Achsen, schnelle Panzerschlacht', sea: 0, bonus: 150, own: [[1, 5], [4, 4], [4, 7], [2, 7], [2, 3], [2, 5], [1, 8]],
       units: [['inf', 5, 5], ['inf', 5, 8], ['inf', 5, 2], ['spz', 6, 5]], top: [
       't....t....t......t......m...t.',
       '.t.....C..m..C.t.m.C..t......m',
@@ -281,7 +335,7 @@
       '~~bmCbb~~~~~~bbbmb~~~~~~~~~~~~~~',
       '~~~~~~~~~o~~bC#AC.tb~o~~btCb~~o~',
       '~~~bCb~~~~~~t.####.b~~~~bC.b~~~~'] },
-    { id: 'fjord', name: 'Fjordland', note: 'Enge Bergstraßen, tiefe Fjorde, Schiffe schießen weit ins Land', sea: 0.6, bonus: 500, own: [[3, 4], [5, 4], [5, 6], [3, 6], [8, 5], [3, 3], [6, 4], [3, 8]],
+    { id: 'fjord', name: 'Fjordland', note: 'Enge Bergstraßen, tiefe Fjorde, Schiffe schießen weit ins Land', sea: 0.6, bonus: 1500, own: [[3, 4], [5, 4], [5, 6], [3, 6], [8, 5], [3, 3], [6, 4], [3, 8]],
       units: [['inf', 4, 6], ['inf', 4, 3], ['tank', 7, 6], ['cru', 9, 4]], top: [
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
       '~~~~~~~~~~o~~~~~~~~~o~~~~~~~~~',
@@ -403,7 +457,7 @@
   }
   function newGame(map = MAPS[0].id, cos = ['brandt', 'falk'], o = {}) { // o: {fog, weather, seed, edge, wing}
     const m = getMap(map), s = { map, cos, owner: Array(m.n).fill(-1), units: [], money: [900, 900 + m.bonus], meter: [0, 0], uses: [0, 0],
-      active: [false, false], turn: 0, round: 1, winner: -1, nextId: 1, fog: !!o.fog, wx: o.weather ? 1 + (o.seed || 1) % 99991 : 0, sky: 'sun', edge: !!o.edge, wing: !!o.wing };
+      active: [false, false], turn: 0, round: 1, winner: -1, nextId: 1, fog: !!o.fog, wx: o.weather ? 1 + (o.seed || 1) % 99991 : 0, sky: 'sun', edge: !!o.edge, wing: !!o.wing, seed: (o.seed || 0) | 0 };
     rebuild(s);
     for (const [x, y] of m.own) { s.owner[y * m.w + x] = 0; s.owner[m.n - 1 - (y * m.w + x)] = 1; }
     for (const [t, x, y] of m.units) { addUnit(s, t, 0, y * m.w + x); addUnit(s, t, 1, m.n - 1 - (y * m.w + x)); }
@@ -606,6 +660,8 @@
   // edge: abschaltbarer Vorsprung für den Computergegner (Seite 1), 25 % mehr Geld je Gebäude
   const rent = (s, p) => CITY_INCOME * (s.edge && p === 1 ? 1.25 : 1);
   const income = (s, p) => getMap(s.map).buildings.reduce((n, i) => n + (s.owner[i] === p ? rent(s, p) : 0), 0);
+  // Wer am Zug ist, gibt auf: der andere gewinnt
+  function resign(s) { if (s.winner >= 0) return; s.winner = 1 - s.turn; s.quit = true; }
   function endTurn(s) {
     if (s.winner >= 0) return [];
     const m = getMap(s.map), lost = [];
@@ -634,6 +690,6 @@
   }
 
   const Rules = { canLaunch, launch, UNITS, MAIN, GUN, TILES, MAPS, OLD, COS, capNeed, MAX_UNITS, CITY_INCOME, getMap, dist, newGame, addUnit, clone, save, load, rebuild, co, moveOf, cargoOf, onDeck, SKIES, skyAt, vision, spots, sees, known, trap,
-    reach, pathTo, weapon, damage, forecast, targets, canStop, canCapture, canLoad, canMerge, supplyList, drops, perform, canBuild, build, powerNeed, canPower, usePower, rent, income, endTurn };
+    reach, pathTo, weapon, damage, forecast, targets, canStop, canCapture, canLoad, canMerge, supplyList, drops, perform, canBuild, build, powerNeed, canPower, usePower, rent, income, resign, endTurn };
   if (typeof module !== 'undefined') module.exports = Rules; else root.Rules = Rules;
 })(this);

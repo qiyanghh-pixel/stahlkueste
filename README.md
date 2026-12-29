@@ -12,4 +12,5 @@ Spielen: https://qiyanghh-pixel.github.io/stahlkueste/
 ## Entwickeln
 - Reines HTML, CSS und JavaScript, kein Build-Schritt.
 - Regeltests: `node --test test/rules.test.js` (dauert mehrere Minuten)
+- Partien auswerten: im Startmenü „Spielverlauf kopieren“, Text in eine Datei legen, dann `node test/auswertung.js datei.txt`. Der Text enthält nur Karte, Einstellungen und Züge, die App sendet nichts von selbst.
 - Nach jeder Änderung `VERSION` in `sw.js` erhöhen, damit installierte Apps die neue Fassung laden.

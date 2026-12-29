@@ -156,7 +156,7 @@ test('Vorsprung: nur Seite 1, nur mit Schalter, bleibt beim Speichern erhalten',
   const old = JSON.parse(R.save(a)); delete old.edge; assert.equal(R.income(R.load(JSON.stringify(old)), 1), R.income(a, 1));
 });
 test('Große Karten: jedes Gebäude ist für beide Seiten zu Fuß, per Schiff oder per Hubschrauber nehmbar', () => {
-  assert.equal(R.MAPS.length, 10); assert.ok(!R.MAPS.some(d => R.OLD.some(o => o.id === d.id)));
+  assert.equal(R.MAPS.length, 14); assert.ok(!R.MAPS.some(d => R.OLD.some(o => o.id === d.id)));
   for (const { id } of R.MAPS) {
     const m = R.getMap(id), v = new Set([m.t.indexOf('Q')]); for (const i of v) for (const n of m.nb[i]) if (m.cost.foot[n]) v.add(n);
     const s = R.newGame(id), lift = s.units.some(u => u.type === 'thel' || u.type === 'boat') || m.buildings.some(i => s.owner[i] === 0 && 'HA'.includes(m.t[i])); // Start- oder baubarer Transporter
@@ -170,7 +170,7 @@ test('Große Karten: jedes Gebäude ist für beide Seiten zu Fuß, per Schiff od
 });
 test('Neue große Karten: KI besetzt die freien Gebäude zügig', () => {
   const AI = require('../src/ai.js');
-  for (const id of ['kanal', 'sicheln', 'krater', 'ozean', 'canyon', 'dschungel']) {
+  for (const id of ['kanal', 'sicheln', 'krater', 'ozean', 'canyon', 'dschungel', 'wueste', 'laender', 'perlen', 'seen']) {
     const s = R.newGame(id), m = R.getMap(id);
     while (s.winner < 0 && s.round <= 15) { AI.run(s, 'schwer'); R.endTurn(s); }
     const left = m.buildings.filter(i => s.owner[i] < 0).length; assert.ok(left <= m.buildings.length / 4, `${id}: noch ${left} frei`);
@@ -245,4 +245,47 @@ test('KI: baut Bordflugzeuge auf ihrem Träger und spielt gültige Partien damit
   R.addUnit(s, 'car', 0, sea[0]); R.addUnit(s, 'car', 1, sea[sea.length - 1]); s.money = [6000, 6000]; let n = 0;
   while (s.winner < 0 && s.round <= 6) { AI.run(s, 'schwer', a => { if (a.deck) n++; }); R.endTurn(s); }
   assert.ok(n > 0);
+});
+
+// --- Aufgeben, neue Taktiken, Aufzeichnung ---
+const Log = require('../src/partien.js');
+test('Aufgeben: der andere gewinnt sofort, danach geht nichts mehr, bleibt beim Speichern erhalten', () => {
+  const s = R.newGame('kanal', ['falk', 'falk']); R.resign(s); assert.equal(s.winner, 1); assert.ok(s.quit);
+  assert.equal(R.load(R.save(s)).winner, 1); assert.deepEqual(R.endTurn(s), []); R.resign(s); assert.equal(s.winner, 1);
+  const z = R.newGame('kanal'); R.endTurn(z); R.resign(z); assert.equal(z.winner, 0);
+});
+test('KI gibt nur auf, wenn sie drei Züge in Folge weit unterlegen ist', () => {
+  const s = R.newGame('kanal', ['falk', 'falk']), m = R.getMap('kanal'), ask = () => { s.turn = 1; return AI.hopeless(s); };
+  s.round = 12; for (let k = 0; k < 5; k++) assert.ok(!ask(), 'gleich stark');
+  for (const i of m.buildings) if (s.owner[i] < 0) s.owner[i] = 0; s.money = [9000, 0];
+  s.round = 5; for (let k = 0; k < 5; k++) assert.ok(!ask(), 'zu früh');
+  s.round = 12; assert.ok(!ask()); assert.ok(!ask()); assert.ok(ask());
+  s.money = [0, 9000]; assert.ok(!ask()); s.money = [9000, 0]; assert.ok(!ask(), 'zählt wieder von vorn');
+  const hq = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === 0), u = R.addUnit(s, 'inf', 1, hq); u.cap = 100; for (let k = 0; k < 5; k++) assert.ok(!ask(), 'kurz vor dem Sieg');
+});
+test('KI: stellt ein Fahrzeug auf ein gegnerisches Werk und blockiert dort den Bau', () => {
+  const s = R.newGame('steppe', ['falk', 'falk']), m = R.getMap('steppe'), works = m.buildings.filter(i => 'FAH'.includes(m.t[i]) && s.owner[i] === 1);
+  s.units = []; R.rebuild(s); s.money = [0, 5000]; const near = m.nb[works[0]].find(i => m.cost.tread[i]); R.addUnit(s, 'tank', 0, near); R.addUnit(s, 'inf', 1, m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === 1));
+  AI.run(s, 'schwer'); const t = s.units.find(u => u.type === 'tank'); assert.ok(works.includes(t.i), 'steht auf ' + m.t[t.i]); R.endTurn(s); const kind = { F: 'inf', A: 'heli', H: 'cru' }[m.t[t.i]]; assert.ok(!R.canBuild(s, t.i, kind)); const free = R.load(R.save(s)); free.units = free.units.filter(u => u.type !== 'tank'); R.rebuild(free); assert.ok(R.canBuild(free, t.i, kind), 'ohne Blockade ginge es');
+});
+test('KI: greift den Trupp an, der ihr gerade eine Stadt nimmt', () => {
+  const s = R.newGame('steppe', ['falk', 'falk']), m = R.getMap('steppe'); s.units = []; R.rebuild(s); s.money = [0, 0];
+  const city = m.buildings.find(i => m.t[i] === 'C' && s.owner[i] === 0), away = m.buildings.find(i => m.t[i] === 'C' && s.owner[i] === 1);
+  const thief = R.addUnit(s, 'inf', 1, city); thief.cap = 100; const from = m.t.findIndex((c, i) => c === '.' && R.dist(m, i, city) === 4); R.addUnit(s, 'tank', 0, from); R.addUnit(s, 'inf', 1, away);
+  AI.run(s, 'schwer'); const e = s.units.find(u => u.id === thief.id); assert.ok(!e || e.hp < 100);
+});
+test('KI: Spielstile wechseln von Partie zu Partie, gleicher Stand ergibt gleichen Zug', () => {
+  const m = R.getMap('kanal'), names = new Set(), first = new Set();
+  for (let seed = 1; seed <= 40; seed++) { const s = R.newGame('kanal', undefined, { seed }); names.add(AI.styleOf(s, m).name); if (seed <= 8) { for (let k = 0; k < 10; k++) { AI.run(s, 'normal'); R.endTurn(s); } first.add(Log.sum(s)); } }
+  assert.equal(names.size, AI.STYLES.length); assert.ok(first.size >= 6, 'verschiedene Eröffnungen: ' + first.size);
+  for (let seed = 1; seed <= 20; seed++) assert.notEqual(AI.styleOf(R.newGame('steppe', undefined, { seed }), R.getMap('steppe')).name, 'Seemacht');
+  const a = R.newGame('kanal', undefined, { seed: 7 }); assert.deepEqual(AI.decide(a, 'normal'), AI.decide(R.load(R.save(a)), 'normal'));
+});
+test('Aufzeichnung: Partie mit allen Zugarten lässt sich genau nachspielen', () => {
+  for (const [id, fog, seed] of [['perlen', false, 4], ['ozean', true, 9], ['laender', false, 21]]) {
+    const s = R.newGame(id, ['voss', 'kade'], { fog, weather: true, wing: true, seed }), rec = { start: R.save(s), acts: '' }, add = a => { rec.acts += Log.code(a) + ';'; }, kinds = new Set();
+    while (s.winner < 0 && s.round <= 14) { AI.run(s, 'normal', a => { add(a); kinds.add(a.act); }); if (s.winner < 0) { R.endTurn(s); add({ act: 'end' }); } }
+    if (s.winner < 0) { R.resign(s); add({ act: 'quit' }); }
+    assert.equal(Log.sum(Log.replay(R, rec)), Log.sum(s), id); for (const k of ['wait', 'capture', 'attack', 'build']) assert.ok(kinds.has(k), k);
+  }
 });
