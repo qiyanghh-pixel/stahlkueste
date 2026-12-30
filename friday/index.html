@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Erlaubt nur genau dieses eine Skript und die eigenen Bilder. Nach Änderungen an Skript oder Style die Prüfsummen neu berechnen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'sha256-iHR02KteSAi1tneAr4+lXFDtv54xHko7A0otP5mHMeo='; style-src 'sha256-+/YkBBk1HVuYwxxZQOIi1xUWMNoRaicfrGR3HD/vmgk='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Friday</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#9ad6f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Friday">
+<!-- Bewusst kein Manifest: So merkt sich das iPhone die Adresse mit #start und nicht eine feste Startadresse. -->
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" type="image/png" href="icons/180.png">
+<script>
+// Erster Besuch: Anleitung zeigen und #start an die Adresse hängen.
+// Start über das Symbol: #start steht schon in der Adresse, also direkt zu Friday.
+const FRIDAY = 'https://claude.ai/artifact/PLRcwxV9W8JJhxRDErdphs';
+if (location.hash === '#start' || navigator.standalone) location.replace(FRIDAY);
+else history.replaceState(null, '', '#start');
+</script>
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;box-sizing:border-box;padding:max(32px,env(safe-area-inset-top)) 24px 32px;display:grid;place-content:center;justify-items:center;gap:20px;background:#9ad6f7;color:#1b1a24;font:17px/1.5 -apple-system,system-ui,sans-serif}
+img{width:144px;height:144px;image-rendering:pixelated;box-shadow:0 0 0 4px #1b1a24,8px 8px 0 4px #4b93c4}
+h1{margin:8px 0 0;font-size:30px;line-height:1.1}
+ol{margin:0;padding-left:22px;max-width:320px}li{margin:6px 0}
+a{background:#2459b0;color:#fff;font-weight:600;text-decoration:none;padding:13px 24px;box-shadow:0 0 0 3px #1b1a24}
+</style>
+</head>
+<body>
+<img src="icons/180.png" alt="">
+<h1>Friday</h1>
+<ol>
+  <li>In Safari auf „Teilen“ tippen</li>
+  <li>„Zum Home-Bildschirm“ wählen</li>
+  <li>„Als Web-App öffnen“ ausschalten</li>
+  <li>„Hinzufügen“ tippen</li>
+</ol>
+<a href="https://claude.ai/artifact/PLRcwxV9W8JJhxRDErdphs">Friday öffnen</a>
+</body>
+</html>
