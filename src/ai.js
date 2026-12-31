@@ -54,8 +54,9 @@
   const value = u => UNITS[u.type].cost * u.hp / 100;
 
   // Was ein gegnerischer Verlust wirklich wert ist: Trupps nehmen Gebäude ein und zählen mehr als ihr Preis, leere Transporter weniger.
+  const DUCK = 4000; // An der Ente hängt die ganze Partie
   function worthOf(s, e) {
-    const U = UNITS[e.type];
+    const U = UNITS[e.type]; if (U.only) return DUCK;
     if (U.captures) return U.cost + 200;
     if (U.carry && U.carry !== 'air') return U.cost * (R.cargoOf(s, e).length ? 0.6 : 0.35);
     return U.cost;
@@ -101,7 +102,7 @@
       ctx.raiders.set(e, Math.max(ctx.raiders.get(e) || 0, v)); if (d <= UNITS[e.type].move && s.owner[i] === me) ctx.raids.set(i, Math.max(ctx.raids.get(i) || 0, v));
     }
     // Gegnerische Werke: Wer darauf steht, verhindert dort jeden Nachschub. Lohnt vor allem, wenn der Gegner Geld zum Bauen hat.
-    const purse = s.fog ? 1500 : s.money[1 - me] + R.income(s, 1 - me);
+    const purse = s.mode === 'armee' ? 0 : s.fog ? 1500 : s.money[1 - me] + R.income(s, 1 - me);
     ctx.works = new Map(); for (const i of m.buildings) if (TILES[m.t[i]].builds && s.owner[i] === 1 - me) ctx.works.set(i, (m.t[i] === 'F' ? 260 : 200) * Math.min(1, purse / 1200));
     ctx.homes = {};
     for (const c of ['land', 'air', 'sea']) ctx.homes[c] = m.buildings.filter(i => s.owner[i] === me && TILES[m.t[i]].serves === c);
@@ -150,7 +151,7 @@
     const out = [], U = UNITS[u.type], cover = ctx.m.cover;
     for (const { e, can } of ctx.threats) if (e.hp > 0) { const d = R.damage(ctx.s, e, u, e.hp, -1); if (d) out.push([d, can]); }
     out.sort((a, b) => b[0] - a[0]);
-    const cost = (U.cost + (U.carry === 'air' ? R.cargoOf(ctx.s, u).reduce((n, x) => n + value(x), 0) : 0)) / 100;
+    const cost = ((U.only ? DUCK : U.cost) + (U.carry === 'air' ? R.cargoOf(ctx.s, u).reduce((n, x) => n + value(x), 0) : 0)) / 100;
     return (i, hp) => {
       let t = 0, k = 1; for (const [d, can] of out) if (can[i]) { t += d * k; k *= 0.6; }
       if (!t) return 0;
@@ -169,6 +170,7 @@
       let g = Math.min(e.hp, d * u.hp / 100) / 100 * prize(ctx, e) - 0.35 * (U.min > 1 ? 0 : R.weapon(e, u.type)[0]) * e.hp / 1e4 * U.cost;
       if (ctx.myHQ !== undefined && UNITS[e.type].captures && toTile(m, 'foot', ctx.myHQ)[e.i] <= 7) g = g * 2 + 250;
       if (e.cap) g += 150;
+      if (UNITS[e.type].only) g = g * 1.5 + 300;
       if (ctx.raiders.has(e)) g += ctx.W.hold * 0.5 * ctx.raiders.get(e);
       if (UNITS[e.type].carry === 'air') g += 200 + 0.4 * R.cargoOf(s, e).reduce((n, x) => n + value(x), 0); // Träger samt Flugzeugen ist ein Hauptziel
       out.push([Math.max(15, g), f]);
@@ -226,6 +228,9 @@
         const near = w.slice().sort((a, b) => a[u.i] - b[u.i])[0], go = near ? pull(near, u.i, mv, W.push) : null;
         progress = i => w.length ? Math.max(...w.map(f => 260 / (1 + f[i] / mv))) + go(i) : ctx.plants.length ? 60 / (1 + Math.min(...ctx.plants.map(p => Math.max(0, R.dist(m, i, p) - 1))) / mv) : 0; // ohne Auftrag neben der Fabrik auf neue Trupps warten
       }
+    } else if (U.only) { // Ente: beim Hauptquartier bleiben und jedem Ärger ausweichen
+      const f = ctx.myHQ === undefined ? null : toTile(m, U.kind, ctx.myHQ);
+      progress = i => f ? 160 / (1 + Math.max(0, f[i] - 2) / mv) : 0;
     } else if (ctx.goal.has(u)) {
       const t = ctx.goal.get(u), f = toTile(m, 'foot', t), v = (m.t[t] === 'Q' ? 900 : capValue(m.t[t])) * (s.owner[t] < 0 ? 1 + 0.3 * ctx.early : 1);
       const go = pull(f, u.i, mv, W.push);
@@ -269,6 +274,7 @@
         else if (!f.back) v += 25;
         if (e.cap) v += capValue(m.t[e.i]) * (m.t[e.i] === 'Q' ? 3 : 0.5) * (kill ? 1 : f.hit / 100);
         if (ctx.raiders.has(e)) v += W.hold * 0.6 * ctx.raiders.get(e) * (kill ? 1 : f.hit / 100);
+        if (s.mode === 'ueber') { if (kill && !e.flip) v += 0.4 * UNITS[e.type].cost; if (f.back >= u.hp && !u.flip) v -= 0.4 * U.cost; } // Besiegte wechseln die Seite
         if (f.back >= u.hp) v -= U.cost * 0.3;
         // Gegenschlag einrechnen, vor allem bei teuren Flugzeugen. Kein Verbot: Ein lohnender Treffer darf Schaden kosten.
         const left = u.hp - f.back, extra = left > 0 ? (U.cls === 'air' ? W.flak : W.brave) * (ctx.win ? 0.6 : 1) * danger(i, left) : 0;
@@ -285,6 +291,7 @@
   // Grundmischung, gegen die gebaut wird, solange der Gegner noch wenig zeigt
   const EXPECT = { inf: 0.5, tank: 1, art: 0.35, spz: 0.2, heli: 0.4, bomb: 0.15, cru: 0.4, sub: 0.25, bat: 0.3 };
   function planBuild(ctx) {
+    if (ctx.s.mode === 'armee') return null;
     const { s, m, me, W } = ctx, sites = m.buildings.filter(i => TILES[m.t[i]].builds && s.owner[i] === me && !s.occ[i]);
     const ships = s.wing ? s.units.filter(u => u.owner === me && ['nav', 'torp'].some(t => R.canLaunch(s, u, t))) : []; // Träger, die an Bord bauen können
     if (!sites.length && !ships.length) return null;
@@ -313,9 +320,9 @@
     // Schon vergebene Ziele, für die ein neuer Trupp trotzdem deutlich schneller wäre
     const when = new Map(); for (const [u, b] of ctx.goal) if (u.hp > 0) when.set(b, toTile(m, 'foot', b)[u.i] / UNITS[u.type].move);
     const late = b => (when.has(b) ? when.get(b) : 99) > 6, spot = new Map();
-    let best = null, dream = null;
+    let best = null, dream = null; const bags = new Map(); // Wundertüte: erwarteter Nutzen des Inhalts je Werk
     for (const [i, ship] of [...sites.map(i => [i, null]), ...ships.map(u => [u.i, u])]) for (const t in UNITS) {
-      const U = UNITS[t]; if (ship ? !U.deck : U.deck || TILES[m.t[i]].builds !== U.cls) continue;
+      const U = UNITS[t]; if (U.only || (ship ? !U.deck : U.deck || TILES[m.t[i]].builds !== U.cls)) continue;
       let v;
       if (t === 'car') { const full = mine.filter(u => u.in && UNITS[u.type].cls === 'air' && R.onDeck(s, u)).length;
         if (wings < (s.wing ? 1 : 2) || count(t) >= (wings > 4 && full > 1 ? 2 : 1) || !ctx.homes.air.length) continue; // zweiter Träger erst, wenn der erste voll ist
@@ -352,13 +359,17 @@
       if (ctx.style.like[t]) v += W.flair * ctx.style.like[t] * 3 / (3 + count(t)); // Vorliebe lässt nach, je mehr davon schon da sind
       if (W.noise) v += (ctx.rng() - 0.5) * W.noise;
       if (W.dna && W.dna.has('b' + i)) v += 2 * quirk(W.dna.get('b' + i), t.charCodeAt(0) * 31 + t.length + t.charCodeAt(1));
+      const B = s.mode === 'tuete' && !ship ? R.BAGS[U.cls] : null;
+      if (B) { const all = Object.values(B.of).reduce((a, b) => a + b); bags.set(i, (bags.has(i) ? bags.get(i) : -lam * B.cost) + B.of[t] / all * Math.max(0, v + lam * U.cost)); if (t !== 'inf') continue; }
       const o = { v, i, type: t, ship };
       if (!dream || v > dream.v) dream = o;
       if ((ship ? R.canLaunch(s, ship, t) : R.canBuild(s, i, t)) && (!best || v > best.v)) best = o;
     }
+    for (const [i, v] of bags) if (R.canBuild(s, i, 'box') && (!best || v > best.v)) best = { v, i, type: 'box', ship: null };
     if (!best || best.v < 0) return null;
+    if (best.type === 'box') return { act: 'build', i: best.i, type: 'box' };
     // Auf eine deutlich bessere Einheit sparen
-    if (W.save && dream.v > best.v * 1.5 && UNITS[dream.type].cost <= money + gain && !UNITS[best.type].captures && foes.length <= mine.length) return null;
+    if (W.save && s.mode !== 'tuete' && dream.v > best.v * 1.5 && UNITS[dream.type].cost <= money + gain && !UNITS[best.type].captures && foes.length <= mine.length) return null;
     if (UNITS[best.type].captures) ctx.booked.add(spot.has(best.i) ? spot.get(best.i) : -1 - best.i);
     return { act: 'build', i: best.i, type: best.type, ...(best.ship ? { deck: best.ship.id } : {}) };
   }
@@ -387,7 +398,8 @@
       const { u, p } = best, touched = [u.i, p.a.to], foe = p.a.target && s.units.find(e => e.id === p.a.target);
       if (foe) touched.push(foe.i);
       if (p.a.drops) for (const d of p.a.drops) touched.push(d.to);
-      run(p.a); plans.delete(u); ctx.waiting.delete(u);
+      const res = run(p.a); plans.delete(u); ctx.waiting.delete(u);
+      if (res && res.flip) { ctx.foes = ctx.foes.filter(e => e.owner !== me); ctx.threats = ctx.threats.filter(x => x.e.owner !== me); }
       for (const v of plans.keys()) { const U = UNITS[v.type], d = R.moveOf(s, v) + Math.max(1, U.max) + 1; if (touched.some(i => R.dist(ctx.m, i, v.i) <= d)) plans.delete(v); }
     }
     for (let b; s.winner < 0 && (b = planBuild(ctx));) run(b);
@@ -398,20 +410,21 @@
     if (s.winner >= 0) return s.winner === me ? 1e6 - s.round : -1e6;
     const m = R.getMap(s.map), hq = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] !== me);
     const walk = [[], []];
-    let v = (s.money[me] - s.money[1 - me]) * 0.85 + (s.meter[me] - s.meter[1 - me]) * 0.12;
+    const poor = s.mode === 'armee', bird = s.mode === 'ente' ? s.units.find(u => u.owner !== me && UNITS[u.type].only) : null, goal = bird ? bird.i : hq; // ohne Bau zählt fast nur die Armee
+    let v = (s.money[me] - s.money[1 - me]) * (poor ? 0.05 : 0.85) + (s.meter[me] - s.meter[1 - me]) * 0.12;
     for (const u of s.units) {
       const k = u.owner === me ? 1 : -1, U = UNITS[u.type];
-      v += k * (k > 0 ? U.cost : worthOf(s, u)) * (0.12 + 0.88 * u.hp / 100);
+      v += k * (k > 0 && !U.only ? U.cost : worthOf(s, u)) * (0.12 + 0.88 * u.hp / 100);
       if (u.cap) v += k * capValue(m.t[u.i]) * u.cap / (2 * R.capNeed(m, u.i));
       if (U.captures && !u.in) walk[k > 0 ? 0 : 1].push(u);
       if (U.carry === 'air') { if (k > 0) { let d = 40; for (const e of s.units) if (e.owner !== me && !e.in) d = Math.min(d, R.dist(m, e.i, u.i)); v -= 12 * Math.max(0, d - 8) + 25 * Math.max(0, 5 - d); } }
-      else if (k > 0 && hq !== undefined && !U.captures) v -= R.dist(m, u.i, hq) * (4 + U.cost * 0.008);
+      else if (k > 0 && goal !== undefined && !U.captures && !U.only) v -= R.dist(m, u.i, goal) * (4 + U.cost * 0.008);
     }
     // Besetzte Werke bringen keinen Nachschub
-    for (const i of m.buildings) if (TILES[m.t[i]].builds && s.owner[i] >= 0 && s.occ[i] && s.occ[i].owner !== s.owner[i]) v += (s.owner[i] === me ? -1 : 1) * LEVELS.schwer.W.jam;
-    const worth = Math.max(450, 650 - s.round * 10); // Einkommen der kommenden Runden
+    if (!poor) for (const i of m.buildings) if (TILES[m.t[i]].builds && s.owner[i] >= 0 && s.occ[i] && s.occ[i].owner !== s.owner[i]) v += (s.owner[i] === me ? -1 : 1) * LEVELS.schwer.W.jam;
+    const worth = poor ? 110 : Math.max(450, 650 - s.round * 10); // Einkommen der kommenden Runden
     for (const i of m.buildings) {
-      const w = worth + (m.t[i] === 'C' ? 0 : 350), o = s.owner[i], f = toTile(m, 'foot', i);
+      const w = worth + (m.t[i] === 'C' || poor ? 0 : 350), o = s.owner[i], f = toTile(m, 'foot', i);
       if (o >= 0) v += (o === me ? 1 : -1) * w;
       for (const q of [0, 1]) if (o !== (q ? 1 - me : me)) { // wer steht schon bereit, es zu nehmen?
         let d = FAR; for (const u of walk[q]) d = Math.min(d, f[u.i] / UNITS[u.type].move);
@@ -424,7 +437,8 @@
   const random = seed => () => { seed = (Math.imul(seed, 48271) + 11) & 0x7fffffff; return seed / 0x7fffffff; };
   // Generator: rechnet in Häppchen, damit die Oberfläche flüssig bleibt. over() beendet die Suche vorzeitig.
   function* think(s, level = 'schwer', over = () => false) {
-    s = blind(s); const L = LEVELS[level], me = s.turn, seed = s.round * 977 + me * 31 + s.units.length + (s.seed || 0) % 99991 * 13;
+    s = blind(s); if (s.luck) s.luck = 1 + (s.luck * 31 + 977) % 99991; // Den Inhalt der Wundertüten kennt sie nicht
+    const L = LEVELS[level], me = s.turn, seed = s.round * 977 + me * 31 + s.units.length + (s.seed || 0) % 99991 * 13;
     if (!L.search) return playTurn(R.clone(s), L.W, random(seed));
     const base = L.W, tries = [{}, { fear: 0.2 }, { fear: 0.95 }, { atk: 1.9, care: 0.6 }, { prog: 1.3, fear: 0.35 }, { fear: 1.6, care: 1.1 }, { prog: 0.5 }, { expand: 0.4 }, { expand: 1.7 }, { push: 80 }, { early: 0, deny: 0 }, { block: 2 }];
     if (R.canPower(s)) tries.push({ power: false }, { power: false, fear: 0.95 });
@@ -474,7 +488,8 @@
     for (const id in M) if (s.view[M[id].i] === 2 || (s.view[M[id].i] && R.spots(s, s.view, M[id]))) delete M[id];
     for (const u of s.units) if (u.owner !== s.turn && !u.in && R.sees(s, u)) M[u.id] = { ...u, done: false, round: s.round };
   }
-  function valid(s, a) { if (!s.fog) return true; try { apply(R.clone(s), a); return true; } catch (e) { return false; } }
+  function valid(s, a) { if (!s.fog && s.mode !== 'tuete') return true; // Nebel und Wundertüten können den Plan überholen
+    try { apply(R.clone(s), a); return true; } catch (e) { return false; } }
   // Ganzer Zug auf dem echten Stand, mit neuer Planung nach Überraschungen (für Tests und Turniere)
   const seen = s => s.fog ? s.units.filter(u => u.owner !== s.turn && !u.in && R.sees(s, u)).length : 0;
   function run(s, level, onAct = () => {}) {
@@ -489,9 +504,10 @@
   // Die Schwelle ist an Partien KI gegen KI gemessen: Dort hat keine so unterlegene Seite das Spiel noch gedreht.
   function hopeless(s) {
     const me = s.turn, c = blind(s), m = R.getMap(s.map), own = p => m.buildings.filter(i => s.owner[i] === p).length;
-    const army = p => c.units.reduce((v, u) => v + (u.owner === p ? UNITS[u.type].cost * u.hp / 100 : 0), p === me || !s.fog ? s.money[p] : 0);
+    const army = p => c.units.reduce((v, u) => v + (u.owner === p ? UNITS[u.type].cost * u.hp / 100 : 0), !(s.mode === 'armee') && (p === me || !s.fog) ? s.money[p] : 0);
+    const last = s.mode === 'armee'; // ohne Nachschub entscheidet allein die Armee
     const nearWin = s.units.some(u => u.owner === me && u.cap && m.t[u.i] === 'Q' && s.owner[u.i] !== me);
-    const bad = s.round >= 8 && !nearWin && army(me) <= army(1 - me) * 0.4 && own(me) <= own(1 - me) * 0.6;
+    const bad = s.round >= (last ? 5 : 8) && !nearWin && army(me) <= army(1 - me) * (last ? 0.3 : 0.4) && (last || own(me) <= own(1 - me) * 0.6);
     s.doom = [0, 1].map(p => p === me ? (bad ? ((s.doom || [])[p] || 0) + 1 : 0) : (s.doom || [])[p] || 0);
     return s.doom[me] >= 3;
   }

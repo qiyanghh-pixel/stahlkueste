@@ -6,8 +6,10 @@
   const pic = (type, team = 0, k = 2) => { const c = document.createElement('canvas'), a = Art.unit(type, team, 0, k); c.width = a.width; c.height = a.height; c.getContext('2d').drawImage(a, 0, 0); return c; };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem('stahlkueste-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('stahlkueste-' + k, JSON.stringify(v)); } catch (e) { /* ohne Speicher weiterspielen */ } } };
 
-  const opt = { map: R.MAPS[0].id, level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, yield: true, ...(store.get('opt') || {}) };
-  if (!R.MAPS.some(d => d.id === opt.map)) opt.map = R.MAPS[0].id; // gemerkte Karte gibt es nicht mehr
+  const opt = { map: R.MAPS[0].id, level: 'schwer', cos: ['brandt', 'falk'], scenes: true, sound: true, music: 2, fog: false, weather: false, edge: false, wing: true, yield: true, mode: 'klassik', ...(store.get('opt') || {}) };
+  if (!R.MODES[opt.mode]) opt.mode = 'klassik';
+  const mapsFor = k => [...R.SPECIAL.filter(d => d.id === R.MODES[k].map), ...R.MAPS]; // manche Modi haben eine eigene Karte
+  if (!mapsFor(opt.mode).some(d => d.id === opt.map)) opt.map = R.MAPS[0].id; // gemerkte Karte gibt es nicht mehr
   let s = R.newGame(opt.map, opt.cos), m = R.getMap(s.map), level = opt.level, game = 0, busy = false, thinking = false;
   let sel = null, area = null, dest = null, drop = null, shop = -1, deck = null, foeView = null, cur = 0, hot = null, aim = null, armed = null, fx = [], moving = null;
 
@@ -154,11 +156,12 @@
   function forecast() { // Wetter jetzt und in der nächsten Runde
     const now = R.SKIES[s.sky], b = el('span', `Wetter: ${now.name}, danach ${R.SKIES[R.skyAt(s.wx, s.round + 1)].name}`); b.onclick = () => say(now.name, now.info, 1800); return b;
   }
+  const rules = () => R.MODES[s.mode || 'klassik'];
   function refresh() {
-    scan();
+    scan(); $('rule').hidden = !s.mode; if (s.mode) $('rule').textContent = `${rules().name}: ${rules().rule}`;
     document.documentElement.style.setProperty('--team', Art.TEAM[s.turn].M);
     const money = el('span', 'Geld '), hide = s.fog && !human(); money.append(el('b', hide ? '?' : s.money[s.turn]), hide ? '' : ` +${R.income(s, s.turn)}`);
-    $('status').replaceChildren(el('span', Art.TEAM[s.turn].name), el('span', `Runde ${s.round}`), ...(s.wx ? [forecast()] : []), ...(s.edge ? [el('span', 'Gegner +25 %')] : []), money);
+    $('status').replaceChildren(el('span', Art.TEAM[s.turn].name), el('span', `Runde ${s.round}${rules().limit ? ' von ' + rules().limit : ''}`), ...(R.buzz(s) < 0 ? [el('span', 'Kater')] : []), ...(s.wx ? [forecast()] : []), ...(s.edge ? [el('span', 'Gegner +25 %')] : []), money);
     const c = R.co(s, s.turn), need = R.powerNeed(s, s.turn), box = $('chief'), d = el('div'), bar = el('div', null, 'meter'), fill = el('i');
     fill.style.width = Math.min(100, s.active[s.turn] ? 100 : s.meter[s.turn] / need * 100) + '%'; bar.append(fill);
     const b = el('button', null, R.canPower(s) && human() ? (armed === 'power' ? 'ask' : 'main') : ''); d.className = 'txt';
@@ -216,7 +219,9 @@
       add('Zurück', null, cancel);
     } else if (shop >= 0) {
       at = shop; p.className = 'sheet shop'; const cls = R.TILES[m.t[shop]].builds;
-      for (const t in U) if (U[t].cls === cls && !U[t].deck) { const b = el('button'), d = el('span', U[t].name); d.append(el('small', U[t].info)); b.append(pic(t, s.turn), d, el('b', U[t].cost)); b.disabled = !R.canBuild(s, shop, t); b.onclick = () => { R.build(s, shop, t); Log.add({ act: 'build', i: shop, type: t }); tone(240, 620, 0.18); shop = -1; refresh(); cv.focus({ preventScroll: true }); }; p.append(b); }
+      const buy = t => { const u = R.build(s, shop, t); Log.add({ act: 'build', i: shop, type: t }); tone(240, 620, 0.18); if (t === 'box') float(shop, U[u.type].name + '!', '#ffd45e'); shop = -1; refresh(); cv.focus({ preventScroll: true }); };
+      if (s.mode === 'tuete') { const B = R.BAGS[cls], b = el('button'), d = el('span', 'Wundertüte'), q = el('canvas'); q.width = q.height = 96; const c = q.getContext('2d'); c.font = '800 72px system-ui'; c.textAlign = 'center'; c.fillStyle = '#ffd45e'; c.fillText('?', 48, 74); d.append(el('small', 'Kann sein: ' + Object.keys(B.of).map(t => U[t].name).join(', '))); b.append(q, d, el('b', B.cost)); b.disabled = !R.canBuild(s, shop, 'box'); b.dataset.box = 1; b.onclick = () => buy('box'); p.append(b); }
+      for (const t in U) if (U[t].cls === cls && !U[t].deck && !U[t].only && (s.mode !== 'tuete' || t === 'inf')) { const b = el('button'), d = el('span', U[t].name); d.append(el('small', U[t].info)); b.append(pic(t, s.turn), d, el('b', U[t].cost)); b.disabled = !R.canBuild(s, shop, t); b.onclick = () => buy(t); p.append(b); }
       add('Schließen', null, cancel);
     }
     if (at === null) return;
@@ -279,7 +284,8 @@
         $('arena').hidden = true; Music.duck(false);
       }
       perform(a); moving = null;
-      if (!opt.scenes || f.hit >= se) blast(i); float(i, '−' + f.hit); if (f.back) { float(a.to, '−' + f.back); if (f.back >= su) blast(a.to); }
+      const flip = x => s.units.includes(x); // steht auf der anderen Seite wieder auf
+      if (!opt.scenes || f.hit >= se) blast(i); float(i, f.hit >= se && flip(e) ? 'Übergelaufen!' : '−' + f.hit, f.hit >= se && flip(e) ? '#ffd45e' : undefined); if (f.back) { const gone = f.back >= su; float(a.to, gone && flip(u) ? 'Übergelaufen!' : '−' + f.back, gone && flip(u) ? '#ffd45e' : undefined); if (gone) blast(a.to); }
       await wait(opt.scenes ? 260 : 520);
     } else {
       const r = perform(a); moving = null; scan(); if (!lit(a.to)) return r;
@@ -306,7 +312,7 @@
     if (s.winner < 0) return false;
     clear(); store.set('save', null); Log.done(s); refresh(); Music.play(null); (level === 'two' || s.winner === 0 ? [262, 330, 392, 523] : [392, 330, 262, 196]).forEach((f, i) => setTimeout(() => tone(f, f, 0.25), i * 150));
     const id = game, won = level === 'two' ? Art.TEAM[s.winner].name + ' siegt!' : s.winner === 0 ? 'Sieg!' : 'Niederlage';
-    const how = !s.quit ? `Entschieden in Runde ${s.round}` : `${level !== 'two' && s.winner === 1 ? 'Du hast' : Art.TEAM[1 - s.winner].name + ' hat'} in Runde ${s.round} aufgegeben`;
+    const how = s.points ? `Nach Runde ${s.round} zählt die stärkere Armee: ${s.points[0]} zu ${s.points[1]}` : s.mode === 'ente' && s.units.filter(u => u.type === 'ente').length < 2 ? `Ente erlegt in Runde ${s.round}` : !s.quit ? `Entschieden in Runde ${s.round}` : `${level !== 'two' && s.winner === 1 ? 'Du hast' : Art.TEAM[1 - s.winner].name + ' hat'} in Runde ${s.round} aufgegeben`;
     document.documentElement.style.setProperty('--team', Art.TEAM[s.winner].D);
     say(won, how, 3200).then(() => { if (id === game) menu(`${won} ${how}. Lust auf eine Revanche?`); });
     return true;
@@ -321,7 +327,8 @@
         curtain = true; refresh(); $('whose').textContent = Art.TEAM[s.turn].name + ' ist dran'; $('pass').showModal();
         await new Promise(r => { $('ready').onclick = r; }); $('pass').close(); if (id !== game) return; curtain = false; refresh(); }
       const news = s.wx && s.turn === 0 && s.round > 1 && s.sky !== R.skyAt(s.wx, s.round - 1) ? R.SKIES[s.sky] : null;
-      await say(Art.TEAM[s.turn].name, news ? `Runde ${s.round} · ${news.name}: ${news.info}` : `Runde ${s.round}`, news ? 1900 : 900); if (id !== game) return;
+      const kater = s.turn === 0 && R.buzz(s) < 0; if (s.mode && s.round === 1 && s.turn === 0) { await say(rules().name, rules().rule, 2600); if (id !== game) return; }
+      await say(kater ? 'Kaffeekater' : Art.TEAM[s.turn].name, kater ? 'Diese Runde sind alle ein Feld langsamer' : news ? `Runde ${s.round} · ${news.name}: ${news.info}` : `Runde ${s.round}`, news || kater ? 1900 : 900); if (id !== game) return;
       if (human()) { busy = false; refresh(); if (home !== null) { const i = home; home = null; follow(i); } return; }
       if (opt.yield && AI.hopeless(s)) { R.resign(s); Log.add({ act: 'quit' }); finish(); busy = false; return; }
       thinking = true; refresh();
@@ -336,7 +343,7 @@
         if (!AI.valid(s, acts[n])) { acts = await plan(1500); if (id !== game) return; n = -1; continue; }
         const a = acts[n], before = AI.seen(s); let r = null;
         if (a.act === 'power') { await power(true); }
-        else if (a.act === 'build') { AI.apply(s, a); Log.add(a); if (lit(a.i)) { tone(240, 520, 0.12); await wait(120); } }
+        else if (a.act === 'build') { const u = AI.apply(s, a); Log.add(a); if (lit(a.i)) { tone(240, 520, 0.12); if (a.type === 'box') { float(a.i, U[u.type].name + '!', '#ffd45e'); await wait(450); } else await wait(120); } }
         else { const u = s.units.find(e => e.id === a.id); await slide(u, route(u, a.to)); if (id !== game) return; r = await execute(a); }
         if (id !== game) return;
         busy = true; refresh(); await wait(s.fog ? 15 : 60); AI.remember(s);
@@ -384,7 +391,7 @@
       const C = U[o.type], out = new Set();
       if (C.max) for (const j of C.min > 1 ? [o.i] : R.reach(s, o).list) for (let k = 0; k < m.n; k++) { const d = R.dist(m, j, k); if (d >= C.min && d <= C.max) out.add(k); }
       foeView = out; foeView.of = o;
-    } else if (!o && R.TILES[m.t[i]].builds && s.owner[i] === s.turn) { shop = i; tone(350, 420, 0.06); }
+    } else if (!o && R.TILES[m.t[i]].builds && s.owner[i] === s.turn && s.mode !== 'armee') { shop = i; tone(350, 420, 0.06); }
     refresh();
   }
 
@@ -403,12 +410,19 @@
     Music.play('menu');
     const choose = (box, items, now, make, set) => { box.replaceChildren(...items.map(k => { const b = make(k); b.setAttribute('aria-pressed', k === now()); b.onclick = () => { set(k); store.set('opt', opt); [...box.children].forEach((c, n) => c.setAttribute('aria-pressed', items[n] === now())); label(); }; return b; })); };
     const label = () => { for (const n of [2, 4]) if ($('extras').children[n]) $('extras').children[n].disabled = opt.level === 'two'; $('co0').textContent = opt.level === 'two' ? 'Kommandeur Nordküste' : 'Dein Kommandeur'; $('co1').textContent = opt.level === 'two' ? 'Kommandeur Rotes Kap' : 'Kommandeur des Gegners'; };
-    choose($('maps'), R.MAPS.map(d => d.id), () => opt.map, id => {
+    const mode = () => { const M = R.MODES[opt.mode], t = el('span', 'Modus: ' + M.name); t.append(el('small', M.note)); $('mode').replaceChildren(t, el('i', '›')); };
+    $('mode').onclick = () => {
+      $('modelist').replaceChildren(...Object.keys(R.MODES).map(k => { const M = R.MODES[k], b = el('button', M.name); b.append(el('small', M.note + (M.map ? '. Mit eigener Karte' : ''))); b.setAttribute('aria-pressed', k === opt.mode);
+        b.onclick = () => { const own = R.MODES[k].map; if (k !== opt.mode) { if (own) { if (!R.SPECIAL.some(d => d.id === opt.map)) opt.last = opt.map; opt.map = own; } else if (R.SPECIAL.some(d => d.id === opt.map)) opt.map = R.MAPS.some(d => d.id === opt.last) ? opt.last : R.MAPS[0].id; } opt.mode = k; store.set('opt', opt); $('modes').close(); cards(); mode(); }; return b; }));
+      $('modes').onclick = e => { if (e.target === $('modes')) $('modes').close(); }; $('modes').showModal();
+    };
+    const cards = () => { choose($('maps'), mapsFor(opt.mode).map(d => d.id), () => opt.map, id => {
       const M = R.getMap(id), c = document.createElement('canvas'), z = 8, q = c.getContext('2d'); c.width = M.w * z; c.height = M.h * z;
       const col = { '.': '#93cb66', t: '#3f8f4e', m: '#9a8577', r: '#66b7ea', '#': '#8d929f', '=': '#c6cbd4', '~': '#3f8dd0', o: '#77859a', b: '#f3e0a4' }, st = R.newGame(id);
       M.t.forEach((t, i) => { q.fillStyle = col[t] || (st.owner[i] < 0 ? '#ffffff' : Art.TEAM[st.owner[i]].M); q.fillRect(i % M.w * z, (i / M.w | 0) * z, z, z); });
       const b = el('button'); b.append(c, M.name, el('small', M.note)); return b;
-    }, k => { opt.map = k; });
+    }, k => { opt.map = k; }); const q = $('maps'), b = q.querySelector('[aria-pressed=true]'); if (b) q.scrollLeft = b.offsetLeft - q.offsetLeft - (q.clientWidth - b.offsetWidth) / 2; };
+    cards(); mode();
     const LV = { normal: ['Normal', 'Zum Einsteigen'], schwer: ['Schwer', 'Plant mit deinen Gegenangriffen'], brutal: ['Brutal', 'Rechnet viele Züge durch'], two: ['Zu zweit', 'Abwechselnd an einem Gerät'] };
     choose($('levels'), Object.keys(LV), () => opt.level, k => { const b = el('button', LV[k][0]); b.append(el('small', LV[k][1])); return b; }, k => { opt.level = k; });
     document.querySelectorAll('.cos').forEach(box => { const side = +box.dataset.side; choose(box, Object.keys(R.COS), () => opt.cos[side], k => { const b = el('button'), d = el('span', R.COS[k].name); d.append(el('small', R.COS[k].info)); b.append(World.portrait(k), d); return b; }, k => { opt.cos[side] = k; }); });
@@ -419,7 +433,7 @@
     document.querySelectorAll('.cards [aria-pressed=true]').forEach(b => { const q = b.parentNode; q.scrollLeft = b.offsetLeft - q.offsetLeft - (q.clientWidth - b.offsetWidth) / 2; }); $('menu').scrollTop = 0;
   }
   function launch(state, lv, log) { game++; s = state; level = lv; if (log === undefined) Log.begin(R, s, lv); else Log.resume(log); busy = thinking = curtain = false; moving = null; fx = []; $('banner').hidden = $('arena').hidden = true; clear(); $('menu').close(); setMap(); cur = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === s.turn) || 0; zoom(50); see(cur, 0); home = null; begin(); cv.focus({ preventScroll: true }); }
-  $('start').onclick = () => launch(R.newGame(opt.map, opt.cos.slice(), { fog: opt.fog, weather: opt.weather, wing: opt.wing, edge: opt.edge && opt.level !== 'two', seed: Math.random() * 1e6 | 0 }), opt.level);
+  $('start').onclick = () => launch(R.newGame(opt.map, opt.cos.slice(), { fog: opt.fog, weather: opt.weather, wing: opt.wing, edge: opt.edge && opt.level !== 'two', mode: opt.mode, seed: Math.random() * 1e6 | 0 }), opt.level);
   $('resume').onclick = () => { const v = store.get('save'); if (v) launch(R.load(v.state), v.level, v.log || null); };
   $('share').onclick = async () => {
     if (!clip) return; let ok = false;
@@ -433,7 +447,7 @@
   $('music').onclick = () => { opt.music = (opt.music + 2) % 3; Music.setVolume(opt.music / 2); store.set('opt', opt); refresh(); };
   $('codex').onclick = () => {
     $('opts').close();
-    $('units').replaceChildren(...Object.keys(U).map(t => { const C = U[t], d = el('div'), b = el('span', C.name); b.append(el('small', `${C.cost} Geld · Bewegung ${C.move}${C.max ? ` · Reichweite ${C.min === C.max ? C.max : C.min + '–' + C.max}` : ''}`), el('small', C.info)); if (strong(t)) b.append(el('small', 'Stark gegen ' + strong(t))); d.append(pic(t), b); return d; }));
+    $('units').replaceChildren(...Object.keys(U).map(t => { const C = U[t], d = el('div'), b = el('span', C.name); b.append(el('small', `${C.only ? 'Nur im Modus Entenjagd' : C.cost + ' Geld'} · Bewegung ${C.move}${C.max ? ` · Reichweite ${C.min === C.max ? C.max : C.min + '–' + C.max}` : ''}`), el('small', C.info)); if (strong(t)) b.append(el('small', 'Stark gegen ' + strong(t))); d.append(pic(t), b); return d; }));
     $('book').showModal();
   };
 

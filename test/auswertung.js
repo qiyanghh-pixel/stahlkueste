@@ -25,7 +25,7 @@ for (const g of games) {
     }
   };
   try { end = Log.replay(R, g, look); } catch (e) { console.log(`\n${m.name}: Nachspielen brach ab (${e.message}) – andere Regelfassung?`); continue; }
-  console.log(`\n== ${m.name}, ${AI.LEVELS[g.level].name}, ${g.round} Runden: ${end.winner === ME ? 'KI gewinnt' : end.winner === 0 ? 'Spieler gewinnt' : 'offen'}${end.quit ? ' durch Aufgabe' : ''}${g.sum && g.sum !== Log.sum(end) ? '  ACHTUNG: Endstand weicht ab' : ''}`);
+  console.log(`\n== ${m.name}, ${R.MODES[end.mode || 'klassik'].name}, ${AI.LEVELS[g.level].name}, ${g.round} Runden: ${end.winner === ME ? 'KI gewinnt' : end.winner === 0 ? 'Spieler gewinnt' : 'offen'}${end.quit ? ' durch Aufgabe' : ''}${g.sum && g.sum !== Log.sum(end) ? '  ACHTUNG: Endstand weicht ab' : ''}`);
   count(end.winner === ME ? 'Siege KI' : 'Siege Spieler');
   console.log('Runde: Armee KI:Spieler, Gebäude KI:Spieler'); console.log(turns.filter((t, i) => i % 3 === 0 || i === turns.length - 1).map(t => `R${t.r} ${Math.round(t.a)}:${Math.round(t.b)} ${t.g}:${t.h}`).join(' | '));
   const falls = turns.slice(1).map((t, i) => [t.v - turns[i].v, turns[i].r]).sort((a, b) => a[0] - b[0]).slice(0, 3); console.log('Schlechteste Runden der KI: ' + falls.map(([d, r]) => `R${r} (${Math.round(d)})`).join(', '));

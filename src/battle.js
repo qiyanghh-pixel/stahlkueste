@@ -28,13 +28,13 @@
   function play(cv, o, speed = 1) {
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), bg = scenery(o.ch), U = Rules.UNITS;
-    const count = (t, hp) => hp <= 0 ? 0 : Math.ceil(hp / (U[t].cls === 'land' ? 25 : 50));
+    const count = (t, hp) => hp <= 0 ? 0 : U[t].only ? 1 : Math.ceil(hp / (U[t].cls === 'land' ? 25 : 50));
     const n0 = [0, 1].map(e => Math.max(1, count(o.type[e], o.hp[e]))), n1 = [0, 1].map(e => count(o.type[e], o.after[e]));
     const spot = (e, i) => { const land = U[o.type[e]].cls === 'land', dx = land ? [250, 120, 200, 60][i] : [215, 85][i], y = land ? [262, 262, 206, 206][i] : [250, 190][i]; return { x: e ? W - dx - S * 0.62 : dx - S * 0.38, y: U[o.type[e]].cls === 'air' ? y - 95 : y }; };
     const T = { inn: 380, a: 460, hitA: 820, b: 1500, hitB: 1860 }, end = o.counter ? 2650 : 1750;
     const shots = [{ from: o.first, t: T.a, hit: T.hitA }]; if (o.counter) shots.push({ from: 1 - o.first, t: T.b, hit: T.hitB });
     const fired = new Set(); let start = null, skip = false;
-    const style = t => ['inf', 'spz'].includes(t) ? 'mg' : ['at', 'heli', 'jet', 'nav', 'cru'].includes(t) ? 'rocket' : t === 'bomb' ? 'bomb' : t === 'sub' || t === 'torp' ? 'torpedo' : t === 'aa' || t === 'car' ? 'flak' : 'shell';
+    const style = t => ['inf', 'spz', 'ente'].includes(t) ? 'mg' : ['at', 'heli', 'jet', 'nav', 'cru'].includes(t) ? 'rocket' : t === 'bomb' ? 'bomb' : t === 'sub' || t === 'torp' ? 'torpedo' : t === 'aa' || t === 'car' ? 'flak' : 'shell';
     const boom = (x, y, p, r) => { if (p < 0 || p > 1) return; for (let i = 0; i < 14; i++) { const a = i * 2.4 + r, d = ease(p) * (22 + (i * 37 % 40)), z = (1 - p) * (30 - i % 5 * 4); g.fillStyle = p < 0.2 ? '#ffffff' : ['#ffe27a', '#ff9d3c', '#e2562f', '#5b5560'][Math.min(3, (p * 4 + i % 2) | 0)]; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 - p * 22, Math.max(0, z), 0, 7); g.fill(); } };
     function frame(t) {
       const shake = shots.some(s => t > s.hit && t < s.hit + 180) ? (t % 40 < 20 ? 5 : -5) : 0;

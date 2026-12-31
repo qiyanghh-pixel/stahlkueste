@@ -21,6 +21,8 @@
     sub:   { name: 'U-Boot',                cost: 1500, move: 5, see: 4, kind: 'ship',   cls: 'sea',  fuel: 80, ammo: 6, min: 1, max: 1, upkeep: 1, info: 'Nur Kreuzer und U-Boote können es treffen' },
     bat:   { name: 'Schlachtschiff',        cost: 2300, move: 5, see: 2, kind: 'ship',   cls: 'sea',  fuel: 99, ammo: 8, min: 2, max: 5, upkeep: 1, info: 'Trifft auf 2–5 Felder, auch an Land. Pro Zug fahren oder schießen, nicht beides' },
     car:   { name: 'Flugzeugträger',        cost: 2600, move: 5, see: 4, kind: 'ship',   cls: 'sea',  fuel: 99, ammo: 0, min: 1, max: 1, upkeep: 1, carry: 'air', slots: 2, info: 'Trägt zwei Flugzeuge oder Hubschrauber, versorgt und repariert sie. Sie starten direkt vom Deck' },
+    // only: gibt es nur in diesem Spielmodus, as: zählt beim Schaden als diese Einheit
+    ente:  { name: 'Gummiente',             cost: 1000, move: 4, see: 2, kind: 'duck',   cls: 'land', fuel: 99, ammo: 0, min: 1, max: 1, only: 'ente', as: 'htank', info: 'Wer sie verliert, verliert die Partie. Watschelt, schwimmt und beißt' },
   };
   // Hauptwaffe (verbraucht Munition): Grundschaden in %
   const MAIN = {
@@ -49,7 +51,25 @@
     cru:   { heli: 105, thel: 112, jet: 55, bomb: 66, nav: 62, torp: 82 },
     car:   { heli: 70, thel: 85, jet: 36, bomb: 44, nav: 42, torp: 56 },
     torp:  { inf: 40, at: 36, spz: 22, apc: 22, art: 24, tank: 8, aa: 6, htank: 3 },
+    ente:  { inf: 48, at: 42, spz: 20, apc: 20, art: 22, tank: 9, aa: 9, htank: 4, heli: 8, thel: 20 },
   };
+  // --- Spielmodi --- s.mode steht nur im Stand, wenn es nicht „Klassisch“ ist. map: eigene Karte, die es nur in diesem Modus gibt
+  const MODES = {
+    klassik: { name: 'Klassisch', note: 'Bauen, erobern, gewinnen' },
+    armee:   { name: 'Letztes Aufgebot', note: 'Beide starten mit fertiger Armee, niemand darf bauen', rule: 'Kein Nachschub! Nach Runde 25 gewinnt die stärkere Armee.', limit: 25, map: 'feld' },
+    ente:    { name: 'Entenjagd', note: 'Beschütze deine riesige Gummiente. Ist sie weg, hast du verloren', rule: 'Beschütze deine Ente und schnapp dir die andere!', map: 'teich' },
+    tuete:   { name: 'Wundertüte', note: 'Werke liefern Überraschungen: vielleicht ein Bomber, vielleicht nur Fußvolk', rule: 'Infanterie gibt es normal, alles andere nur als Überraschung.' },
+    ueber:   { name: 'Überläufer', note: 'Besiegte Einheiten stehen wieder auf und kämpfen für den Sieger', rule: 'Wer besiegt wird, wechselt mit 40 % Stärke die Seite, aber nur einmal.' },
+    kaffee:  { name: 'Kaffeerausch', note: 'Alle fahren 3 Felder weiter, mehr Geld. Jede 4. Runde kommt der Kater', rule: 'Alle sind drei Felder schneller, bis der Kater kommt.' },
+  };
+  // Wundertüte: fester Preis je Werk, Inhalt nach Gewicht
+  const BAGS = {
+    land: { cost: 450, of: { inf: 14, at: 16, spz: 18, apc: 6, art: 14, aa: 10, tank: 15, htank: 7 } },
+    air:  { cost: 1000, of: { thel: 14, heli: 42, jet: 24, bomb: 20 } },
+    sea:  { cost: 1350, of: { boat: 20, cru: 32, sub: 24, bat: 14, car: 10 } },
+  };
+  // Kaffeerausch: Zuschlag auf die Bewegung in dieser Runde
+  const buzz = s => s.mode !== 'kaffee' ? 0 : s.round % 4 ? 3 : -1;
   // cost: [foot, wheel, tread, air, ship, lander], 0 = unpassierbar
   const KINDS = ['foot', 'wheel', 'tread', 'air', 'ship', 'lander'];
   const TILES = {
@@ -377,13 +397,42 @@
   const CAPTURE = 150, CAPTURE_HQ = 250, MAX_UNITS = 36, CITY_INCOME = 100;
 
   // --- Karte (unveränderlich, gemeinsam genutzt) ---
+  // Karten einzelner Spielmodi, stehen nur dort zur Auswahl. army: die Einheiten sind schon die fertige Armee
+  const SPECIAL = [
+    { id: 'feld', name: 'Großes Schlachtfeld', note: 'Zwei fertige Heere, ein Fluss, keine einzige Fabrik', sea: 0, bonus: 0, army: true, own: [[2, 9], [2, 5], [2, 14], [1, 7], [1, 11], [4, 2], [4, 17]],
+      units: [['htank', 9, 9], ['tank', 9, 7], ['tank', 9, 8], ['tank', 9, 10], ['tank', 9, 11], ['spz', 9, 4], ['spz', 8, 15], ['aa', 7, 8], ['aa', 7, 11], ['art', 6, 7], ['art', 6, 9], ['art', 6, 12], ['inf', 8, 6], ['inf', 8, 9], ['inf', 8, 12], ['inf', 7, 5], ['inf', 7, 13], ['at', 8, 8], ['at', 8, 10], ['heli', 5, 6], ['heli', 5, 13], ['jet', 4, 7], ['bomb', 4, 12]], top: [
+      'm..........t....rr..t...........mm',
+      '.........mm.t.Crrt..mm..t.C.......',
+      't...C...t......rt...C..t.....C....',
+      '.t.....m...###==#####t#....t......',
+      '...........#ttrr.....m#......t....',
+      '..A.......C#.trr.t..tm#tC......A..',
+      '...........#tmtr..tC.t#t.....t....',
+      '.C.........#.mmr..tt.t#t......t...',
+      '..........t#..trr...C.#.........C.',
+      '..Q#############==....#....t......'] },
+    { id: 'teich', name: 'Ententeich', note: 'Großer See mit Inseln, ideal zum Planschen und Entführen', sea: 0.5, bonus: 0, own: [[2, 2], [5, 2], [2, 6], [8, 2], [7, 7], [2, 4], [6, 4], [3, 8]],
+      units: [['inf', 3, 3], ['inf', 4, 5], ['tank', 7, 3], ['spz', 5, 3], ['boat', 8, 7]], top: [
+      'mm.......t.t..t..m.t..t.......mm',
+      'mt.t...tt.t..mmt....mt.t.tm...tm',
+      '..Qt.Ft.A..C...A.t.C...Ct.t..C..',
+      '.t.t########################....',
+      'm.C.#.C..t..bb~~~~m.b..C...C....',
+      '.t.t#....bt~~~~o~~~~~.t..t.#.t..',
+      '..F.#...t~~~~~~~~~~~~~~...m#tC..',
+      '....#.tH~~~~~~~o~bC~~~~~.t.#C.t.',
+      'm..C#t.~~~.Cbb~~~tm~~~~~~.C#.tt.',
+      'mm..#tt~~~bbt.~o~~~~~o~~~b.#..C.',
+      '....#tt~~~~~~~~oo~o~~~~~~b.#.C..'] },
+  ];
   const cache = {};
   function getMap(id) {
     if (cache[id]) return cache[id];
-    const d = [...MAPS, ...OLD].find(m => m.id === id), rev = r => [...r].reverse().join('');
+    const d = [...MAPS, ...SPECIAL, ...OLD].find(m => m.id === id), rev = r => [...r].reverse().join('');
     const rows = [...d.top, ...d.top.slice().reverse().map(rev)], w = rows[0].length, h = rows.length, n = w * h;
     const t = rows.join('').split(''), cost = {}, nb = [];
     KINDS.forEach((k, j) => { cost[k] = Uint8Array.from(t, c => TILES[c].cost[j]); });
+    cost.duck = Uint8Array.from(t, c => c === 'm' ? 0 : c === 't' || c === 'o' ? 2 : 1); // Enten können fast überall hin
     for (let i = 0; i < n; i++) {
       const x = i % w, y = (i / w) | 0, a = [];
       if (x + 1 < w) a.push(i + 1); if (x) a.push(i - 1); if (y + 1 < h) a.push(i + w); if (y) a.push(i - w);
@@ -455,12 +504,32 @@
     s.units.push(u); s.occ[i] = u;
     return u;
   }
-  function newGame(map = MAPS[0].id, cos = ['brandt', 'falk'], o = {}) { // o: {fog, weather, seed, edge, wing}
+  // Letztes Aufgebot auf normalen Karten: die Armee stellt sich rund ums Hauptquartier auf, Schiffe am eigenen Hafen
+  const ARMY = { land: ['inf', 'art', 'aa', 'art', 'inf', 'at', 'htank', 'tank', 'art', 'aa', 'inf', 'tank', 'at', 'tank', 'tank', 'inf', 'spz', 'spz'], air: ['heli', 'heli', 'jet', 'bomb'], sea: ['cru', 'sub', 'boat', 'bat', 'boat'] };
+  function muster(s) {
+    const m = getMap(s.map), mine = m.buildings.filter(i => s.owner[i] === 0), at = c => mine.find(i => m.t[i] === c);
+    const near = (from, kind) => { const c = m.cost[kind], q = [from], seen = new Set(q); for (const i of q) for (const n of m.nb[i]) if (c[n] && !seen.has(n)) { seen.add(n); q.push(n); } return q; };
+    s.units = []; rebuild(s);
+    const place = (type, q) => { const i = q.find(i => !s.occ[i] && !s.occ[m.n - 1 - i] && !TILES[m.t[i]].building); if (i === undefined) return; addUnit(s, type, 0, i); addUnit(s, type, 1, m.n - 1 - i); };
+    const land = near(at('Q'), 'tread'); for (const t of ARMY.land) place(t, land);
+    if (at('A') !== undefined) { const q = near(at('A'), 'air'); for (const t of ARMY.air) place(t, q); }
+    if (at('H') !== undefined && m.sea >= 0.5) { const q = near(at('H'), 'ship'); for (const t of ARMY.sea) place(t, q); }
+  }
+  function newGame(map = MAPS[0].id, cos = ['brandt', 'falk'], o = {}) { // o: {fog, weather, seed, edge, wing, mode}
     const m = getMap(map), s = { map, cos, owner: Array(m.n).fill(-1), units: [], money: [900, 900 + m.bonus], meter: [0, 0], uses: [0, 0],
       active: [false, false], turn: 0, round: 1, winner: -1, nextId: 1, fog: !!o.fog, wx: o.weather ? 1 + (o.seed || 1) % 99991 : 0, sky: 'sun', edge: !!o.edge, wing: !!o.wing, seed: (o.seed || 0) | 0 };
     rebuild(s);
     for (const [x, y] of m.own) { s.owner[y * m.w + x] = 0; s.owner[m.n - 1 - (y * m.w + x)] = 1; }
     for (const [t, x, y] of m.units) { addUnit(s, t, 0, y * m.w + x); addUnit(s, t, 1, m.n - 1 - (y * m.w + x)); }
+    if (o.mode && o.mode !== 'klassik') {
+      s.mode = o.mode;
+      if (s.mode === 'armee') { s.money = [900, 900]; if (!m.army) muster(s); }
+      if (s.mode === 'tuete') s.luck = 1 + Math.imul(s.seed + 77, 48271) % 1e9;
+      if (s.mode === 'ente') { // jede Ente startet dicht am Hauptquartier, auf der feindabgewandten Seite
+        const q = m.buildings.find(i => m.t[i] === 'Q' && s.owner[i] === 0), free = m.t.map((c, i) => i).filter(i => m.cost.duck[i] && !TILES[m.t[i]].building && !s.occ[i] && !s.occ[m.n - 1 - i] && dist(m, i, q) <= 3);
+        free.sort((a, b) => dist(m, b, m.n - 1 - q) - dist(m, a, m.n - 1 - q) || a - b); addUnit(s, 'ente', 0, free[0]); addUnit(s, 'ente', 1, m.n - 1 - free[0]);
+      }
+    }
     s.view = null; return rebuild(s);
   }
   const clone = s => rebuild({ ...s, owner: s.owner.slice(), units: s.units.map(u => ({ ...u })), money: s.money.slice(), meter: s.meter.slice(), uses: s.uses.slice(), active: s.active.slice(), view: s.view && s.view.slice(), occ: null });
@@ -468,7 +537,7 @@
   const load = str => rebuild(JSON.parse(str));
 
   const co = (s, p) => COS[s.cos[p]];
-  const moveOf = (s, u) => { const c = co(s, u.owner), U = UNITS[u.type]; return Math.min(u.fuel, Math.max(1, U.move + (c.move ? c.move(U, s.active[u.owner]) : 0) - (SKIES[s.sky || 'sun'][U.cls] || 0))); };
+  const moveOf = (s, u) => { const c = co(s, u.owner), U = UNITS[u.type]; return Math.min(u.fuel, Math.max(1, U.move + (c.move ? c.move(U, s.active[u.owner]) : 0) + buzz(s) - (SKIES[s.sky || 'sun'][U.cls] || 0))); };
   const cargoOf = (s, tr) => s.units.filter(u => u.in === tr.id);
   // Flugzeuge auf einem Träger dürfen von dort aus selbst ziehen
   const onDeck = (s, u) => !!u.in && UNITS[s.units.find(o => o.id === u.in).type].carry === 'air';
@@ -499,6 +568,7 @@
 
   // --- Kampf (ohne Zufall, die Vorschau ist exakt) ---
   function weapon(a, type) { // [Grundschaden, nutzt Munition]
+    type = UNITS[type].as || type;
     const p = a.ammo > 0 && MAIN[a.type] ? MAIN[a.type][type] || 0 : 0, g = GUN[a.type] ? GUN[a.type][type] || 0 : 0;
     return p >= g ? [p, p > 0] : [g, false];
   }
@@ -557,7 +627,15 @@
     const gone = new Set([u, ...cargoOf(s, u)]);
     if (s.occ[u.i] === u) s.occ[u.i] = null;
     s.units = s.units.filter(o => !gone.has(o));
-    if (!s.units.some(o => o.owner === u.owner)) s.winner = 1 - u.owner;
+    if (!s.units.some(o => o.owner === u.owner) || [...gone].some(o => o.type === 'ente')) s.winner = 1 - u.owner;
+  }
+  // Besiegt: weg vom Feld oder, bei den Überläufern, geschwächt auf der Seite des Siegers
+  function fall(s, u, boss) {
+    if (s.mode !== 'ueber' || u.flip || s.units.filter(o => o.owner === boss).length >= MAX_UNITS) { remove(s, u); return false; }
+    const gone = new Set(cargoOf(s, u)), was = u.owner; s.units = s.units.filter(o => !gone.has(o));
+    u.owner = boss; u.flip = true; u.hp = 40; u.cap = 0; u.done = true; u.fuel = Math.max(u.fuel, UNITS[u.type].fuel >> 1);
+    if (!s.units.some(o => o.owner === was)) s.winner = boss;
+    return true;
   }
   const worth = (type, hp) => UNITS[type].cost * hp / 100;
 
@@ -607,8 +685,9 @@
       const lostD = worth(d.type, res.hit), lostU = worth(u.type, res.back);
       if (!s.active[u.owner]) s.meter[u.owner] += lostD * 0.5 + lostU;
       if (!s.active[d.owner]) s.meter[d.owner] += lostU * 0.5 + lostD;
-      if (d.hp <= 0) remove(s, d);
-      if (u.hp <= 0) remove(s, u);
+      const side = u.owner;
+      if (d.hp <= 0) res.flip = fall(s, d, side);
+      if (u.hp <= 0) res.flip = fall(s, u, 1 - side);
     } else if (a.act === 'capture') {
       u.cap += u.hp;
       if (u.cap >= capNeed(m, to)) { u.cap = 0; res.captured = true; s.owner[to] = u.owner; if (m.t[to] === 'Q') s.winner = u.owner; }
@@ -618,25 +697,32 @@
       const c = s.units.find(o => o.id === x.id); c.in = 0; c.i = x.to; c.cap = 0; c.done = true; s.occ[x.to] = c;
       if (s.view) lookUnit(s, s.view, c);
     }
-    if (s.view) { if (u.hp > 0) lookUnit(s, s.view, u); if (res.captured) lookFrom(s, s.view, to, 2); }
+    if (s.view) { if (u.hp > 0 && u.owner === s.turn) lookUnit(s, s.view, u); if (res.flip && d.owner === s.turn) lookUnit(s, s.view, d); if (res.captured) lookFrom(s, s.view, to, 2); }
     return res;
   }
 
   // --- Bau, Fähigkeit, Zugwechsel ---
   function canBuild(s, i, type) {
     const T = TILES[getMap(s.map).t[i]];
+    if (s.mode === 'armee' || (UNITS[type] && UNITS[type].only)) return false;
+    if (s.mode === 'tuete' && type === 'box') return s.winner < 0 && !!T.builds && s.owner[i] === s.turn && !s.occ[i] && s.money[s.turn] >= BAGS[T.builds].cost && s.units.filter(u => u.owner === s.turn).length < MAX_UNITS;
+    if (type === 'box' || (s.mode === 'tuete' && type !== 'inf')) return false;
     return s.winner < 0 && !UNITS[type].deck && T.builds === UNITS[type].cls && s.owner[i] === s.turn && !s.occ[i] && s.money[s.turn] >= UNITS[type].cost &&
       s.units.filter(u => u.owner === s.turn).length < MAX_UNITS;
   }
   function build(s, i, type) {
     if (!canBuild(s, i, type)) throw Error('Bau nicht möglich');
-    s.money[s.turn] -= UNITS[type].cost;
-    const u = addUnit(s, type, s.turn, i, true); if (s.view) lookUnit(s, s.view, u);
+    if (type === 'box') { // Inhalt steht mit Partie und Einheitennummer fest, die KI kennt ihn vorher nicht
+      const B = BAGS[TILES[getMap(s.map).t[i]].builds]; let h = Math.imul(s.luck + s.nextId * 7919, 2654435761); h = Math.imul(h ^ h >>> 15, 2246822519); h = (h ^ h >>> 13) >>> 0;
+      let k = h % Object.values(B.of).reduce((a, b) => a + b); s.money[s.turn] -= B.cost;
+      for (type in B.of) if ((k -= B.of[type]) < 0) break;
+    } else s.money[s.turn] -= UNITS[type].cost;
+    const u = addUnit(s, type, s.turn, i, true); if (s.mode === 'tuete' && type === 'car') u.made = s.round; if (s.view) lookUnit(s, s.view, u);
     return u;
   }
   // Bordflugzeuge (Schalter s.wing): Ein Träger mit freiem Platz stellt je Runde eins her, es startet ab der nächsten Runde
   function canLaunch(s, tr, type) {
-    return s.winner < 0 && !!s.wing && !!UNITS[type].deck && UNITS[tr.type].carry === 'air' && tr.owner === s.turn && tr.made !== s.round && cargoOf(s, tr).length < UNITS[tr.type].slots &&
+    return s.winner < 0 && !!s.wing && s.mode !== 'armee' && !!UNITS[type].deck && UNITS[tr.type].carry === 'air' && tr.owner === s.turn && tr.made !== s.round && cargoOf(s, tr).length < UNITS[tr.type].slots &&
       s.money[s.turn] >= UNITS[type].cost && s.units.filter(u => u.owner === s.turn).length < MAX_UNITS;
   }
   function launch(s, id, type) {
@@ -658,13 +744,15 @@
     }
   }
   // edge: abschaltbarer Vorsprung für den Computergegner (Seite 1), 25 % mehr Geld je Gebäude
-  const rent = (s, p) => CITY_INCOME * (s.edge && p === 1 ? 1.25 : 1);
+  const rent = (s, p) => Math.round(CITY_INCOME * (s.edge && p === 1 ? 1.25 : 1) * (s.mode === 'kaffee' ? 1.5 : 1));
   const income = (s, p) => getMap(s.map).buildings.reduce((n, i) => n + (s.owner[i] === p ? rent(s, p) : 0), 0);
   // Wer am Zug ist, gibt auf: der andere gewinnt
   function resign(s) { if (s.winner >= 0) return; s.winner = 1 - s.turn; s.quit = true; }
+  const army = (s, p) => Math.round(s.units.reduce((n, u) => n + (u.owner === p ? UNITS[u.type].cost * u.hp / 100 : 0), 0));
   function endTurn(s) {
     if (s.winner >= 0) return [];
-    const m = getMap(s.map), lost = [];
+    const m = getMap(s.map), lost = [], limit = s.mode && MODES[s.mode].limit;
+    if (limit && s.turn === 1 && s.round >= limit && army(s, 0) !== army(s, 1)) { s.winner = army(s, 0) > army(s, 1) ? 0 : 1; s.points = [army(s, 0), army(s, 1)]; return []; }
     s.turn = 1 - s.turn;
     if (s.turn === 0) { s.round++; s.sky = skyAt(s.wx, s.round); }
     const p = s.turn;
@@ -689,7 +777,7 @@
     return lost;
   }
 
-  const Rules = { canLaunch, launch, UNITS, MAIN, GUN, TILES, MAPS, OLD, COS, capNeed, MAX_UNITS, CITY_INCOME, getMap, dist, newGame, addUnit, clone, save, load, rebuild, co, moveOf, cargoOf, onDeck, SKIES, skyAt, vision, spots, sees, known, trap,
+  const Rules = { MODES, BAGS, SPECIAL, buzz, army, canLaunch, launch, UNITS, MAIN, GUN, TILES, MAPS, OLD, COS, capNeed, MAX_UNITS, CITY_INCOME, getMap, dist, newGame, addUnit, clone, save, load, rebuild, co, moveOf, cargoOf, onDeck, SKIES, skyAt, vision, spots, sees, known, trap,
     reach, pathTo, weapon, damage, forecast, targets, canStop, canCapture, canLoad, canMerge, supplyList, drops, perform, canBuild, build, powerNeed, canPower, usePower, rent, income, resign, endTurn };
   if (typeof module !== 'undefined') module.exports = Rules; else root.Rules = Rules;
 })(this);

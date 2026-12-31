@@ -260,6 +260,15 @@
       }
       wake(p, 3, 40, 41, f);
     },
+    ente(p, T, f) { // riesige Gummiente mit Halstuch in Teamfarbe
+      const Y = '#ffd93b', L = '#fff08a', D = '#e8a81e', O = '#ff8a2b', y = f;
+      p.poly([[2, 23 + y], [10, 27 + y], [8, 35 + y]], D).ell(21, 32 + y, 18, 10, Y).ell(21, 37 + y, 15, 5, D).ell(19, 28.5 + y, 13, 4.4, L);
+      p.ell(15, 32 + y, 8.6, 5.6, D).ell(15.6, 30.6 + y, 8, 4.6, Y).line(9, 31 + y, 18, 33 + y, 1.2, D); // Flügel
+      p.ell(31, 15 + y, 10, 9.6, Y).ell(28.6, 11.4 + y, 5, 3.6, L).poly([[25, 5 + y], [28, 1 + y], [31, 6 + y]], Y);
+      p.poly([[38, 13 + y], [47, 15.4 + y], [38, 17 + y]], O).poly([[38, 17 + y], [45, 17.6 + y], [38, 20 + y]], '#d9601c');
+      p.ell(34, 12.6 + y, 2.4, 2.8, WHITE).ell(34.8, 12.8 + y, 1.4, 1.8, INK).rect(34.6, 11.8 + y, 0.8, 0.8, WHITE);
+      p.poly([[22, 22 + y], [38, 22 + y], [37, 26 + y], [23, 26 + y]], T.M).rect(22.4, 22 + y, 15, 1.2, T.L).poly([[23, 25 + y], [29, 25 + y], [24, 33 + y]], T.D); // Halstuch
+    },
   };
 
   const memo = {};

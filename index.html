@@ -38,6 +38,7 @@
 </main>
 <dialog id="opts">
   <h1>Menü</h1>
+  <p id="rule" hidden></p>
   <button id="back" class="main">Weiterspielen</button>
   <button id="codex">Einheiten nachschlagen</button>
   <div class="pair"><button id="music"></button><button id="sound"></button></div>
@@ -50,6 +51,7 @@
   <p id="lead">Erobere das gegnerische Hauptquartier oder zerstöre alle Einheiten.</p>
   <p id="tip" hidden></p>
   <button id="share" hidden></button>
+  <button id="mode"></button>
   <h2>Karte</h2><div class="cards" id="maps"></div>
   <h2>Gegner</h2><div class="chips" id="levels"></div>
   <h2>Extras</h2><div class="chips" id="extras"></div>
@@ -57,6 +59,7 @@
   <h2 id="co1">Kommandeur des Gegners</h2><div class="cards cos" data-side="1"></div>
   <div class="pair"><button id="start" class="main">Partie starten</button><button id="resume">Fortsetzen</button></div>
 </dialog>
+<dialog id="modes"><h1>Spielmodus</h1><div id="modelist"></div></dialog>
 <dialog id="pass"><h1 id="whose"></h1><p>Gib das Gerät weiter. Erst dann aufdecken.</p><button id="ready" class="main">Bereit</button></dialog>
 <dialog id="book"><h1>Einheiten</h1><div id="units"></div><button id="close" class="main">Schließen</button></dialog>
 <script src="src/rules.js"></script>

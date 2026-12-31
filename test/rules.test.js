@@ -289,3 +289,55 @@ test('Aufzeichnung: Partie mit allen Zugarten lässt sich genau nachspielen', ()
     assert.equal(Log.sum(Log.replay(R, rec)), Log.sum(s), id); for (const k of ['wait', 'capture', 'attack', 'build']) assert.ok(kinds.has(k), k);
   }
 });
+
+// --- Spielmodi ---
+const modes = Object.keys(R.MODES).filter(k => k !== 'klassik'), all = [...R.MAPS, ...R.SPECIAL];
+test('Spielmodi: klassisch bleibt unverändert, Startaufstellung auf jeder Karte gültig und gespiegelt', () => {
+  assert.equal(R.save(R.newGame('kanal', undefined, { seed: 3, mode: 'klassik' })), R.save(R.newGame('kanal', undefined, { seed: 3 }))); assert.ok(!R.save(R.newGame('kanal')).includes('mode'));
+  for (const k of modes) { assert.ok(R.MODES[k].name && R.MODES[k].note && R.MODES[k].rule, k); if (R.MODES[k].map) assert.ok(R.SPECIAL.some(d => d.id === R.MODES[k].map)); }
+  for (const { id } of all) for (const mode of modes) { const s = R.newGame(id, undefined, { mode, seed: 5 }), m = R.getMap(id); assert.equal(new Set(s.units.map(u => u.i)).size, s.units.length);
+    for (const u of s.units) { assert.ok(m.cost[R.UNITS[u.type].kind][u.i], `${id} ${mode} ${u.type}`); const o = s.occ[m.n - 1 - u.i]; assert.ok(o && o.type === u.type && o.owner !== u.owner, 'gespiegelt'); } assert.equal(R.save(R.load(R.save(s))), R.save(s)); }
+  for (const { id } of R.SPECIAL) { const m = R.getMap(id); assert.ok(m.n > 26 * 16); assert.ok(m.rows.every(r => r.length === m.w)); }
+});
+test('Letztes Aufgebot: kein Bau, auch nicht an Bord; nach Runde 25 gewinnt die stärkere Armee', () => {
+  const s = R.newGame('ozean', undefined, { mode: 'armee', wing: true }), m = R.getMap('ozean'); s.money = [9999, 9999];
+  assert.ok(s.units.length >= 40); for (const i of m.buildings) for (const t of [...Object.keys(R.UNITS), 'box']) assert.ok(!R.canBuild(s, i, t)); const car = R.addUnit(s, 'car', 0, m.t.findIndex((c, i) => c === '~' && !s.occ[i])); assert.ok(!R.canLaunch(s, car, 'nav')); s.units.pop(); R.rebuild(s);
+  while (s.round < 25 || !s.turn) { for (const u of s.units) u.fuel = 99; R.endTurn(s); assert.equal(s.winner, -1); }
+  const tie = R.load(R.save(s)); R.endTurn(tie); assert.equal(tie.winner, -1, 'Gleichstand geht weiter'); s.units.find(u => u.owner === 0 && u.type === 'tank').hp = 50; R.endTurn(s); assert.equal(s.winner, 1); assert.equal(s.points.length, 2);
+});
+test('Entenjagd: Ente schwimmt und läuft, ist nicht zu kaufen, ihr Verlust beendet die Partie', () => {
+  const s = R.newGame('teich', undefined, { mode: 'ente' }), m = R.getMap('teich'), mine = s.units.find(u => u.type === 'ente' && !u.owner), his = s.units.find(u => u.type === 'ente' && u.owner); s.money = [9999, 9999];
+  for (const i of m.buildings) assert.ok(!R.canBuild(s, i, 'ente')); const shore = m.t.findIndex((c, i) => c === '.' && m.nb[i].some(n => m.t[n] === '~')); s.occ[mine.i] = null; mine.i = shore; R.rebuild(s); const L = R.reach(s, mine).list.map(i => m.t[i]); assert.ok(L.includes('~') && L.includes('.'));
+  const at = m.nb[his.i].find(i => !s.occ[i] && m.cost.foot[i]), k = R.addUnit(s, 'inf', 0, at); his.hp = 1; R.perform(s, { id: k.id, to: at, act: 'attack', target: his.id }); assert.equal(s.winner, 0); assert.ok(s.units.some(u => u.owner === 1), 'andere Truppen leben noch');
+});
+test('Entenjagd: KI erlegt die Ente, wenn sie kann, und bringt ihre eigene in Sicherheit', () => {
+  const s = R.newGame('teich', undefined, { mode: 'ente' }), m = R.getMap('teich'), his = s.units.find(u => u.type === 'ente' && u.owner); his.hp = 8; const at = m.nb[his.i].find(i => !s.occ[i] && m.cost.tread[i]); const away = m.t.findIndex((c, i) => c === '.' && !s.occ[i] && m.cost.tread[i] && R.dist(m, i, at) >= 1 && R.dist(m, i, at) <= 2 && i !== at); R.addUnit(s, 'tank', 0, away);
+  const c = R.load(R.save(s)); AI.run(c, 'schwer'); assert.equal(c.winner, 0);
+  // Angeschlagene eigene Ente, ein schwerer Panzer rollt an: nach dem Zug der KI darf er sie nicht mehr erledigen können
+  const z = R.newGame('teich', undefined, { mode: 'ente' }), own = z.units.find(u => u.type === 'ente' && !u.owner), spot = m.t.findIndex((c, i) => m.cost.tread[i] && !z.occ[i] && R.dist(m, i, own.i) === 4 && !R.TILES[c].building); own.hp = 25; const foe = R.addUnit(z, 'htank', 1, spot);
+  const shot = s => { const e = s.units.find(u => u.id === foe.id), d = s.units.find(u => u.id === own.id); return e && R.reach(s, e).list.some(i => m.nb[i].includes(d.i)) && R.damage(s, e, d, e.hp) >= d.hp; };
+  assert.ok(shot(z), 'Gefahr besteht'); AI.run(z, 'schwer'); R.endTurn(z); assert.ok(!shot(z), 'Ente in Sicherheit');
+});
+test('Wundertüte: fester Preis, jeder Inhalt kommt vor, wiederholbar, die KI kennt ihn nicht vorher', () => {
+  const fresh = seed => { const s = R.newGame('kanal', undefined, { mode: 'tuete', seed }); s.units = s.units.filter(u => u.owner || u.type === 'inf'); s.money = [5000, 5000]; return R.rebuild(s); }, m = R.getMap('kanal');
+  for (const [c, cls] of [['F', 'land'], ['A', 'air'], ['H', 'sea']]) { const got = new Set(), B = R.BAGS[cls]; let i; for (let seed = 1; seed <= 300; seed++) { const s = fresh(seed); i = m.buildings.find(b => m.t[b] === c && s.owner[b] === 0 && !s.occ[b]); const t = R.load(R.save(s)), u = R.build(s, i, 'box'); assert.equal(s.money[0], 5000 - B.cost); assert.equal(R.build(t, i, 'box').type, u.type); got.add(u.type); } assert.deepEqual([...got].sort(), Object.keys(B.of).sort()); }
+  const s = fresh(1), f = m.buildings.find(b => m.t[b] === 'F' && s.owner[b] === 0); assert.ok(R.canBuild(s, f, 'inf') && !R.canBuild(s, f, 'tank')); assert.ok(!R.canBuild(R.newGame('kanal'), f, 'box'));
+  let diff = 0; for (let seed = 1; seed <= 60; seed++) { const a = fresh(seed), acts = AI.decide(a, 'normal'), b = R.load(R.save(a)); let last = null; for (const x of acts) { const r = AI.apply(b, x); if (x.type === 'box') last = r; } if (last) { const c = R.load(R.save(a)); c.luck += 5; assert.deepEqual(AI.decide(c, 'normal').filter(x => x.act !== 'build'), acts.filter(x => x.act !== 'build')); diff++; } } assert.ok(diff > 10);
+});
+test('Überläufer: Besiegte wechseln genau einmal die Seite, auch beim Gegenschlag', () => {
+  const s = R.newGame('steppe', undefined, { mode: 'ueber' }), m = R.getMap('steppe'), a = m.t.findIndex((c, i) => c === '.' && m.t[i + 1] === '.' && !s.occ[i] && !s.occ[i + 1]);
+  const t = R.addUnit(s, 'tank', 0, a), e = R.addUnit(s, 'inf', 1, a + 1); e.hp = 10; const r = R.perform(s, { id: t.id, to: a, act: 'attack', target: e.id }); assert.ok(r.flip); assert.equal(e.owner, 0); assert.equal(e.hp, 40); assert.ok(e.done && s.units.includes(e));
+  R.endTurn(s); const b = m.nb[e.i].find(i => !s.occ[i] && m.cost.tread[i]), h = R.addUnit(s, 'htank', 1, b); e.hp = 5; const q = R.perform(s, { id: h.id, to: b, act: 'attack', target: e.id }); assert.ok(!q.flip); assert.ok(!s.units.includes(e));
+  const weak = R.addUnit(s, 'inf', 1, m.nb[t.i].find(i => !s.occ[i] && m.cost.foot[i])); weak.hp = 3; t.hp = 100; R.perform(s, { id: weak.id, to: weak.i, act: 'attack', target: t.id }); assert.equal(weak.owner, 0);
+});
+test('Kaffeerausch: drei Felder weiter, jede vierte Runde Kater, mehr Geld', () => {
+  const s = R.newGame('steppe', ['falk', 'falk'], { mode: 'kaffee' }), n = R.newGame('steppe', ['falk', 'falk']), u = s.units.find(u => u.type === 'inf'), v = n.units.find(u => u.type === 'inf');
+  assert.equal(R.moveOf(s, u), R.moveOf(n, v) + 3); s.round = 4; assert.equal(R.moveOf(s, u), R.moveOf(n, v) - 1); assert.equal(R.income(s, 0), R.income(n, 0) * 1.5);
+});
+test('Spielmodi: KI spielt überall gültige Partien, die sich genau nachspielen lassen', () => {
+  for (const [mode, id, fog, seed] of [['armee', 'feld', false, 2], ['armee', 'perlen', true, 3], ['ente', 'teich', true, 4], ['tuete', 'ozean', false, 5], ['tuete', 'laender', true, 6], ['ueber', 'krater', true, 7], ['kaffee', 'sicheln', true, 8]]) {
+    const s = R.newGame(id, ['voss', 'kade'], { mode, fog, weather: fog, wing: true, seed }), rec = { start: R.save(s), acts: '' }, add = a => { rec.acts += Log.code(a) + ';'; };
+    while (s.winner < 0 && s.round <= 16) { AI.hopeless(s); AI.run(s, 'normal', add); if (s.winner < 0) { R.endTurn(s); add({ act: 'end' }); } }
+    assert.equal(Log.sum(Log.replay(R, rec)), Log.sum(s), mode + ' ' + id);
+  }
+});
